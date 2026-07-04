@@ -1,0 +1,1237 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>ぬりえ</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box;
+      -webkit-user-select:none; user-select:none;
+      -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent; }
+  html, body { height:100%; overflow:hidden; touch-action:none;
+      font-family:'Hiragino Maru Gothic ProN','Hiragino Kaku Gothic ProN','Yu Gothic',sans-serif;
+      background:#fdf3e3; }
+
+  /* ===== えらぶ がめん ===== */
+  #menu { height:100%; display:flex; flex-direction:column; align-items:center; }
+  #menu h1 { color:#e8804c; font-size:38px; margin:10px 0 6px;
+      text-shadow:2px 2px 0 #fff; letter-spacing:6px; }
+  #tabs { display:flex; gap:8px; overflow-x:auto; touch-action:pan-x;
+      max-width:100%; padding:4px 14px 10px; flex:0 0 auto; }
+  .tab { border:none; flex:0 0 auto; background:#fff; color:#7a5a34;
+      font-family:inherit; font-size:17px; font-weight:bold;
+      padding:10px 18px; border-radius:22px; box-shadow:0 3px 0 #d9c3a0; cursor:pointer; }
+  .tab.on { background:#ef9c4e; color:#fff; box-shadow:0 3px 0 #c97a2e; }
+  #gridwrap { flex:1; overflow-y:auto; touch-action:pan-y; width:100%;
+      display:flex; flex-direction:column; align-items:center; }
+  #grid { display:grid; grid-template-columns:repeat(3, minmax(90px, 180px));
+      gap:14px; width:100%; max-width:620px; justify-content:center;
+      padding:6px 14px 30px; }
+  .card { position:relative; background:#fff; border:4px solid #f5c98a; border-radius:22px;
+      padding:6px; text-align:center; cursor:pointer;
+      box-shadow:0 4px 0 #eeb96e; transition:transform .1s; }
+  .card:active { transform:scale(.94); }
+  .card svg, .card img.thumb { width:100%; aspect-ratio:1/1; height:auto; display:block; }
+  .card .nm { font-size:17px; color:#7a5a34; font-weight:bold; padding:2px 0 3px; }
+  .card.newcard { border-style:dashed; display:flex; flex-direction:column;
+      align-items:center; justify-content:center; min-height:140px; }
+  .card.newcard .plus { font-size:52px; color:#ef9c4e; line-height:1; }
+  .delbtn { position:absolute; top:-12px; right:-12px; width:34px; height:34px;
+      border-radius:50%; border:3px solid #fff; background:#f56b6b; color:#fff;
+      font-size:17px; font-weight:bold; box-shadow:0 2px 4px rgba(0,0,0,.3); cursor:pointer; }
+  #customnote { font-size:13px; color:#b08a5e; padding:0 20px 14px; text-align:center; }
+
+  /* ===== ぬる / かく がめん ===== */
+  .screen { height:100%; display:none; flex-direction:column; }
+  .topbar { display:flex; align-items:center; justify-content:center; gap:8px;
+      padding:8px 10px; flex-wrap:wrap; }
+  .tbtn { border:none; background:#fff; border-radius:16px; padding:7px 12px;
+      font-family:inherit; font-size:14px; font-weight:bold; color:#7a5a34;
+      box-shadow:0 3px 0 #d9c3a0; cursor:pointer; display:flex; flex-direction:column;
+      align-items:center; min-width:58px; line-height:1.2; }
+  .tbtn .ic { font-size:22px; }
+  .tbtn:active { transform:translateY(2px); box-shadow:0 1px 0 #d9c3a0; }
+  .tbtn.active { background:#ffe3b8; outline:3px solid #ef9c4e; }
+  .stage { flex:1; display:flex; align-items:center; justify-content:center;
+      min-height:0; padding:4px 10px; }
+  .board { position:relative; background:#fff; border-radius:20px;
+      border:5px solid #f5c98a; box-shadow:0 6px 0 #eeb96e;
+      overflow:hidden; }
+  .board canvas { position:absolute; inset:0; width:100%; height:100%; touch-action:none; }
+  #overlay { position:absolute; inset:0; pointer-events:none; }
+  #overlay svg, #overlay img { width:100%; height:100%; display:block; }
+
+  #palette { display:flex; align-items:flex-end; justify-content:center; gap:6px;
+      flex-wrap:wrap; padding:4px 8px 12px; }
+  .sw { width:46px; height:74px; border:none; background:none; cursor:pointer;
+      padding:0; border-radius:10px; flex:0 0 auto; transition:transform .1s; }
+  .sw svg { width:100%; height:100%; display:block; }
+  .sw.sel { transform:translateY(-10px) scale(1.12); }
+  .sw.sel svg { filter:drop-shadow(0 4px 4px rgba(0,0,0,.3)); }
+
+  #edpalette { display:flex; justify-content:center; padding:4px 8px 12px;
+      font-size:15px; color:#b08a5e; font-weight:bold; }
+</style>
+</head>
+<body>
+
+<!-- えらぶ がめん -->
+<div id="menu">
+  <h1>ぬりえ</h1>
+  <div id="tabs"></div>
+  <div id="gridwrap">
+    <div id="grid"></div>
+    <div id="customnote" style="display:none">かいた えは この iPad (Safari) の なかに ほぞんされます</div>
+  </div>
+</div>
+
+<!-- ぬる がめん -->
+<div class="screen" id="paint">
+  <div class="topbar">
+    <button class="tbtn" id="btnBack"><span class="ic">🏠</span>もどる</button>
+    <button class="tbtn" id="btnUndo"><span class="ic">↩️</span>もどす</button>
+    <button class="tbtn" id="btnBig"><span class="ic">⬤</span>ふとい</button>
+    <button class="tbtn" id="btnSmall"><span class="ic">•</span>ほそい</button>
+    <button class="tbtn" id="btnErase"><span class="ic">🧽</span>けしごむ</button>
+    <button class="tbtn" id="btnClear"><span class="ic">🗑️</span>ぜんぶけす</button>
+    <button class="tbtn" id="btnSave"><span class="ic">📷</span>ほぞん</button>
+  </div>
+  <div class="stage" id="stageP">
+    <div class="board" id="boardP">
+      <canvas id="cv" width="800" height="800"></canvas>
+      <div id="overlay"></div>
+    </div>
+  </div>
+  <div id="palette"></div>
+</div>
+
+<!-- じぶんでかく がめん -->
+<div class="screen" id="editor">
+  <div class="topbar">
+    <button class="tbtn" id="ebtnBack"><span class="ic">🏠</span>もどる</button>
+    <button class="tbtn" id="ebtnUndo"><span class="ic">↩️</span>もどす</button>
+    <button class="tbtn" id="ebtnBig"><span class="ic">⬤</span>ふとい</button>
+    <button class="tbtn" id="ebtnSmall"><span class="ic">•</span>ほそい</button>
+    <button class="tbtn" id="ebtnErase"><span class="ic">🧽</span>けしごむ</button>
+    <button class="tbtn" id="ebtnClear"><span class="ic">🗑️</span>ぜんぶけす</button>
+    <button class="tbtn" id="ebtnDone"><span class="ic">✅</span>できた!</button>
+  </div>
+  <div class="stage" id="stageE">
+    <div class="board" id="boardE">
+      <canvas id="ecv" width="800" height="800"></canvas>
+    </div>
+  </div>
+  <div id="edpalette">くろい せんで えを かいてね。「できた!」で ぬりえに なるよ</div>
+</div>
+
+<script>
+'use strict';
+
+/* ================= えの データ (viewBox 0 0 400 400) ================= */
+var S = ' stroke="#4a4a4a" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round" ';
+var F = ' fill="#4a4a4a" stroke="none" ';
+
+function ring(cx,cy,n,dist,rx,ry){ // はなびら など
+  var s='';
+  for(var i=0;i<n;i++){
+    s+='<ellipse'+S+'cx="'+cx+'" cy="'+(cy-dist)+'" rx="'+rx+'" ry="'+ry+'" transform="rotate('+(i*360/n)+' '+cx+' '+cy+')"/>';
+  }
+  return s;
+}
+function spokes(cx,cy,n,r1,r2,off){ // ほうしゃせん
+  off=off||0; var s='';
+  for(var i=0;i<n;i++){
+    var a=(off+i*360/n)*Math.PI/180;
+    s+='<path'+S+'d="M'+(cx+r1*Math.sin(a)).toFixed(1)+','+(cy-r1*Math.cos(a)).toFixed(1)+
+       ' L'+(cx+r2*Math.sin(a)).toFixed(1)+','+(cy-r2*Math.cos(a)).toFixed(1)+'"/>';
+  }
+  return s;
+}
+function star(cx,cy,R,r,n){
+  var p=[];
+  for(var i=0;i<n*2;i++){
+    var a=Math.PI*i/n, rad=(i%2===0)?R:r;
+    p.push((cx+rad*Math.sin(a)).toFixed(1)+','+(cy-rad*Math.cos(a)).toFixed(1));
+  }
+  return '<path'+S+'d="M'+p.join(' L')+' Z"/>';
+}
+function miniflower(x,y){
+  return '<circle'+S+'cx="'+x+'" cy="'+(y-13)+'" r="9"/><circle'+S+'cx="'+x+'" cy="'+(y+13)+'" r="9"/>'+
+         '<circle'+S+'cx="'+(x-13)+'" cy="'+y+'" r="9"/><circle'+S+'cx="'+(x+13)+'" cy="'+y+'" r="9"/>'+
+         '<circle'+F+'cx="'+x+'" cy="'+y+'" r="3.5"/>';
+}
+function bellflower(x,y){
+  return '<path'+S+'d="M'+(x-22)+','+y+' C'+(x-22)+','+(y-30)+' '+(x+22)+','+(y-30)+' '+(x+22)+','+y+
+         ' L'+(x+14)+','+(y+10)+' L'+(x+7)+','+(y+2)+' L'+x+','+(y+12)+' L'+(x-7)+','+(y+2)+
+         ' L'+(x-14)+','+(y+10)+' Z"/>';
+}
+function feet(x1,x2,y){
+  return '<path'+S+'d="M'+x1+','+y+' C'+x1+','+(y-26)+' '+(x1+26)+','+(y-26)+' '+(x1+26)+','+y+'"/>'+
+         '<path'+S+'d="M'+x2+','+y+' C'+x2+','+(y-26)+' '+(x2+26)+','+(y-26)+' '+(x2+26)+','+y+'"/>';
+}
+function eyes(x1,x2,y,r){
+  return '<circle'+F+'cx="'+x1+'" cy="'+y+'" r="'+r+'"/><circle'+F+'cx="'+x2+'" cy="'+y+'" r="'+r+'"/>';
+}
+function smile(x,y,w){
+  return '<path'+S+'d="M'+(x-w)+','+y+' C'+(x-w/2)+','+(y+10)+' '+(x+w/2)+','+(y+10)+' '+(x+w)+','+y+'"/>';
+}
+
+var CATS = [
+
+/* ---------------- どうぶつ ---------------- */
+{ name:'どうぶつ', pics:[
+{ name:'ねこ', body:
+  '<path'+S+'d="M295,340 C345,330 356,282 330,256"/>'+
+  '<path'+S+'d="M148,194 C110,242 100,322 105,378 L295,378 C300,322 290,242 252,194"/>'+
+  feet(152,222,378)+
+  '<circle'+S+'cx="200" cy="130" r="78"/>'+
+  '<path'+S+'d="M146,68 L126,12 L188,55"/>'+
+  '<path'+S+'d="M254,68 L274,12 L212,55"/>'+
+  eyes(172,228,118,7)+
+  '<path'+F+'d="M191,143 L209,143 L200,155 Z"/>'+
+  '<path'+S+'d="M200,155 C200,168 188,171 181,164 M200,155 C200,168 212,171 219,164"/>'+
+  '<path'+S+'d="M118,132 L84,126 M118,148 L84,153 M282,132 L316,126 M282,148 L316,153"/>' },
+{ name:'いぬ', body:
+  '<path'+S+'d="M282,345 C328,340 344,302 330,282"/>'+
+  '<path'+S+'d="M140,226 C118,278 114,330 117,378 L283,378 C286,330 282,278 260,226"/>'+
+  feet(148,226,378)+
+  '<ellipse'+S+'cx="200" cy="145" rx="92" ry="82"/>'+
+  '<ellipse'+S+'cx="99" cy="150" rx="26" ry="56" transform="rotate(14 99 150)"/>'+
+  '<ellipse'+S+'cx="301" cy="150" rx="26" ry="56" transform="rotate(-14 301 150)"/>'+
+  eyes(167,233,122,8)+
+  '<ellipse'+F+'cx="200" cy="166" rx="14" ry="10"/>'+
+  '<path'+S+'d="M200,176 L200,194 M200,194 C190,206 177,202 174,193 M200,194 C210,206 223,202 226,193"/>' },
+{ name:'うさぎ', body:
+  '<ellipse'+S+'cx="162" cy="72" rx="23" ry="60" transform="rotate(-12 162 72)"/>'+
+  '<ellipse'+S+'cx="238" cy="72" rx="23" ry="60" transform="rotate(12 238 72)"/>'+
+  '<circle'+S+'cx="285" cy="352" r="22"/>'+
+  '<path'+S+'d="M155,238 C120,282 115,332 120,378 L280,378 C285,332 280,282 245,238"/>'+
+  feet(152,222,378)+
+  '<circle'+S+'cx="200" cy="180" r="70"/>'+
+  eyes(176,224,168,7)+
+  '<path'+F+'d="M193,190 L207,190 L200,200 Z"/>'+
+  '<path'+S+'d="M200,200 C200,212 190,214 184,208 M200,200 C200,212 210,214 216,208"/>' },
+{ name:'ぞう', body:
+  '<path'+S+'d="M135,105 C75,85 40,140 58,196 C70,232 112,240 140,214"/>'+
+  '<path'+S+'d="M265,105 C325,85 360,140 342,196 C330,232 288,240 260,214"/>'+
+  '<circle'+S+'cx="200" cy="160" r="80"/>'+
+  '<path'+S+'d="M186,230 C182,268 170,296 180,326 C186,344 214,344 220,326 C230,296 218,268 214,230"/>'+
+  eyes(172,228,148,8)+
+  smile(200,196,22) },
+{ name:'きりん', body:
+  '<path'+S+'d="M172,42 L166,14 M228,42 L234,14"/>'+
+  '<circle'+S+'cx="166" cy="12" r="8"/><circle'+S+'cx="234" cy="12" r="8"/>'+
+  '<path'+S+'d="M142,70 C115,52 96,62 104,84 C110,100 132,96 146,88"/>'+
+  '<path'+S+'d="M258,70 C285,52 304,62 296,84 C290,100 268,96 254,88"/>'+
+  '<ellipse'+S+'cx="200" cy="85" rx="58" ry="48"/>'+
+  eyes(180,220,72,7)+
+  '<circle'+F+'cx="186" cy="104" r="4"/><circle'+F+'cx="214" cy="104" r="4"/>'+
+  '<path'+S+'d="M178,130 L160,390 M222,130 L240,390"/>'+
+  '<circle'+S+'cx="196" cy="180" r="14"/><circle'+S+'cx="206" cy="240" r="12"/>'+
+  '<circle'+S+'cx="192" cy="300" r="13"/><circle'+S+'cx="208" cy="352" r="11"/>' },
+{ name:'らいおん', body:
+  ring(200,165,12,112,20,30)+
+  '<circle'+S+'cx="200" cy="165" r="72"/>'+
+  eyes(176,224,150,7)+
+  '<path'+F+'d="M190,178 L210,178 L200,190 Z"/>'+
+  '<path'+S+'d="M200,190 C200,204 188,207 181,200 M200,190 C200,204 212,207 219,200"/>'+
+  '<circle'+F+'cx="158" cy="188" r="3"/><circle'+F+'cx="153" cy="202" r="3"/>'+
+  '<circle'+F+'cx="242" cy="188" r="3"/><circle'+F+'cx="247" cy="202" r="3"/>' },
+{ name:'ぱんだ', body:
+  '<path'+S+'d="M150,205 C115,250 108,320 115,378 L285,378 C292,320 285,250 250,205"/>'+
+  feet(150,224,378)+
+  '<circle'+S+'cx="200" cy="135" r="80"/>'+
+  '<circle'+F+'cx="138" cy="70" r="26"/><circle'+F+'cx="262" cy="70" r="26"/>'+
+  '<ellipse'+F+'cx="168" cy="128" rx="17" ry="23" transform="rotate(-15 168 128)"/>'+
+  '<ellipse'+F+'cx="232" cy="128" rx="17" ry="23" transform="rotate(15 232 128)"/>'+
+  '<circle cx="171" cy="124" r="5" fill="#fff" stroke="none"/>'+
+  '<circle cx="229" cy="124" r="5" fill="#fff" stroke="none"/>'+
+  '<path'+F+'d="M192,160 L208,160 L200,170 Z"/>'+
+  smile(200,180,14) },
+{ name:'さる', body:
+  '<path'+S+'d="M278,340 C330,332 344,296 318,282 C300,272 286,288 295,300"/>'+
+  '<path'+S+'d="M158,196 C124,246 118,320 124,378 L276,378 C282,320 276,246 242,196"/>'+
+  feet(154,220,378)+
+  '<circle'+S+'cx="122" cy="130" r="22"/><circle'+S+'cx="278" cy="130" r="22"/>'+
+  '<circle'+S+'cx="200" cy="130" r="72"/>'+
+  '<path'+S+'d="M148,142 C148,100 172,82 200,82 C228,82 252,100 252,142 C252,172 230,188 200,188 C170,188 148,172 148,142 Z"/>'+
+  eyes(176,224,124,7)+
+  '<circle'+F+'cx="192" cy="146" r="4"/><circle'+F+'cx="208" cy="146" r="4"/>'+
+  smile(200,160,16) },
+{ name:'くま', body:
+  '<circle'+S+'cx="140" cy="66" r="27"/><circle'+S+'cx="260" cy="66" r="27"/>'+
+  '<path'+S+'d="M145,215 C118,262 112,326 116,378 L284,378 C288,326 282,262 255,215"/>'+
+  feet(150,224,378)+
+  '<circle'+S+'cx="200" cy="140" r="80"/>'+
+  '<ellipse'+S+'cx="200" cy="170" rx="34" ry="24"/>'+
+  eyes(168,232,120,8)+
+  '<ellipse'+F+'cx="200" cy="162" rx="10" ry="7"/>'+
+  '<path'+S+'d="M200,170 L200,182 M200,182 C192,190 182,188 180,182 M200,182 C208,190 218,188 220,182"/>' },
+{ name:'きょうりゅう', body:
+  '<path'+S+'d="M50,296 C74,268 108,254 132,254 C126,228 132,188 152,150 C168,118 192,90 220,80 C250,70 276,88 273,110 C271,128 252,133 240,130 C224,127 212,142 205,166 C195,200 200,230 216,250 C248,246 292,258 314,286 C330,306 330,332 318,346 C300,362 152,362 122,350 C92,338 62,318 50,296 Z"/>'+
+  '<path'+S+'d="M135,358 L135,390 L175,390 L175,360"/>'+
+  '<path'+S+'d="M238,358 L238,390 L278,390 L278,360"/>'+
+  '<circle'+F+'cx="246" cy="100" r="6"/>'+
+  '<path'+S+'d="M232,112 C238,118 248,119 256,115"/>'+
+  '<circle'+S+'cx="160" cy="310" r="13"/><circle'+S+'cx="215" cy="330" r="10"/><circle'+S+'cx="265" cy="308" r="12"/>' }
+]},
+
+/* ---------------- はな ---------------- */
+{ name:'はな', pics:[
+{ name:'チューリップ', body:
+  '<path'+S+'d="M134,72 L134,130 C134,172 162,196 200,196 C238,196 266,172 266,130 L266,72 L232,102 L200,64 L168,102 Z"/>'+
+  '<path'+S+'d="M200,196 L200,390"/>'+
+  '<path'+S+'d="M200,308 C158,288 132,246 138,208 C178,224 198,262 200,308 Z"/>'+
+  '<path'+S+'d="M200,340 C242,320 268,278 262,240 C222,256 202,294 200,340 Z"/>' },
+{ name:'ひまわり', body:
+  ring(200,150,12,92,20,36)+
+  '<circle'+S+'cx="200" cy="150" r="55"/>'+
+  '<path'+S+'d="M170,125 L230,175 M170,175 L230,125 M200,115 L200,185 M165,150 L235,150"/>'+
+  '<path'+S+'d="M200,205 L200,390"/>'+
+  '<path'+S+'d="M200,290 C160,272 138,238 142,210 C178,222 196,252 200,290 Z"/>'+
+  '<path'+S+'d="M200,330 C240,312 262,278 258,250 C222,262 204,292 200,330 Z"/>' },
+{ name:'マーガレット', body:
+  ring(200,140,10,72,17,34)+
+  '<circle'+S+'cx="200" cy="140" r="32"/>'+
+  '<path'+S+'d="M200,246 L200,390"/>'+
+  '<path'+S+'d="M200,320 C162,304 140,272 144,246 C178,258 196,286 200,320 Z"/>' },
+{ name:'コスモス', body:
+  ring(200,140,8,68,26,40)+
+  '<circle'+S+'cx="200" cy="140" r="26"/>'+
+  '<path'+S+'d="M200,248 L200,390"/>'+
+  '<path'+S+'d="M200,290 L160,330 M200,310 L238,352 M175,308 L150,300 M225,330 L252,324"/>' },
+{ name:'あさがお', body:
+  '<circle'+S+'cx="200" cy="145" r="92"/>'+
+  '<circle'+S+'cx="200" cy="145" r="30"/>'+
+  spokes(200,145,5,30,92,36)+
+  '<path'+S+'d="M200,238 C202,290 195,330 198,390"/>'+
+  '<path'+S+'d="M197,332 C158,324 130,296 126,262 C162,266 192,294 197,332 Z"/>'+
+  '<path'+S+'d="M199,362 C238,354 266,326 270,292 C234,296 204,324 199,362 Z"/>' },
+{ name:'たんぽぽ', body:
+  ring(200,140,14,58,8,24)+
+  ring(200,140,8,30,7,14)+
+  '<circle'+S+'cx="200" cy="140" r="14"/>'+
+  '<path'+S+'d="M200,224 L200,390"/>'+
+  '<path'+S+'d="M170,390 C150,340 148,290 168,250 L178,285 L190,245 L198,282 L212,240 C222,290 215,345 205,390 Z"/>' },
+{ name:'さくら', body:
+  (function(){ var s='';
+    for(var a=0;a<360;a+=72){
+      s+='<path'+S+'d="M200,152 C180,124 178,92 188,66 L200,80 L212,66 C222,92 220,124 200,152 Z" transform="rotate('+a+' 200 165)"/>';
+    } return s; })()+
+  '<circle'+S+'cx="200" cy="165" r="9"/>' },
+{ name:'あじさい', body:
+  '<circle'+S+'cx="200" cy="150" r="98"/>'+
+  miniflower(160,100)+miniflower(238,112)+miniflower(140,168)+
+  miniflower(208,162)+miniflower(262,180)+miniflower(172,214)+
+  '<path'+S+'d="M130,252 C90,267 70,302 80,332 C115,337 150,317 158,284"/>'+
+  '<path'+S+'d="M270,252 C310,267 330,302 320,332 C285,337 250,317 242,284"/>' },
+{ name:'すずらん', body:
+  '<path'+S+'d="M225,390 C225,300 235,180 160,100"/>'+
+  '<path'+S+'d="M250,390 C300,330 310,240 275,170 C240,220 235,320 250,390 Z"/>'+
+  '<path'+S+'d="M182,135 L148,120 M203,205 L180,196 M215,268 L206,260"/>'+
+  '<path'+S+'d="M118,158 C118,116 178,116 178,158 L166,172 L157,160 L148,174 L139,160 L130,172 Z"/>'+
+  '<path'+S+'d="M150,232 C150,190 210,190 210,232 L198,246 L189,234 L180,248 L171,234 L162,246 Z"/>'+
+  '<path'+S+'d="M176,296 C176,254 236,254 236,296 L224,310 L215,298 L206,312 L197,298 L188,310 Z"/>' },
+{ name:'ばら', body:
+  '<circle'+S+'cx="200" cy="130" r="82"/>'+
+  '<path'+S+'d="M200,130 C222,130 230,112 216,102 C198,90 172,104 176,126 C181,152 212,160 234,146 C258,130 256,96 232,82 C200,64 156,80 148,116"/>'+
+  '<path'+S+'d="M200,212 L200,390"/>'+
+  '<path'+S+'d="M200,300 C162,284 142,252 146,226 C180,238 196,266 200,300 Z"/>'+
+  '<path'+S+'d="M200,336 C238,320 258,288 254,262 C220,274 204,302 200,336 Z"/>' }
+]},
+
+/* ---------------- くるま ---------------- */
+{ name:'くるま', pics:[
+{ name:'くるま', body:
+  '<path'+S+'d="M345,268 L311,268 A36 36 0 0 0 239,268 L166,268 A36 36 0 0 0 94,268 L60,268 L60,222 C60,211 68,206 78,204 L116,198 L146,152 C151,143 159,138 168,138 L246,138 C255,138 263,143 268,152 L296,198 L332,206 C340,208 345,213 345,221 Z"/>'+
+  '<circle'+S+'cx="130" cy="268" r="36"/><circle'+S+'cx="275" cy="268" r="36"/>'+
+  '<circle'+S+'cx="130" cy="268" r="13"/><circle'+S+'cx="275" cy="268" r="13"/>'+
+  '<path'+S+'d="M170,156 L196,156 L196,196 L146,196 Z"/>'+
+  '<path'+S+'d="M212,156 L242,156 L258,196 L212,196 Z"/>'+
+  '<path'+S+'d="M40,330 L360,330"/>' },
+{ name:'しょうぼうしゃ', body:
+  '<path'+S+'d="M150,100 L330,100 M150,84 L330,84 M175,84 L175,100 M210,84 L210,100 M245,84 L245,100 M280,84 L280,100 M315,84 L315,100"/>'+
+  '<path'+S+'d="M345,272 L311,272 A34 34 0 0 0 243,272 L164,272 A34 34 0 0 0 96,272 L58,272 L58,162 C58,152 66,146 76,146 L128,146 L128,122 L335,122 C341,122 345,126 345,132 Z"/>'+
+  '<rect'+S+'x="72" y="162" width="42" height="40" rx="6"/>'+
+  '<rect'+S+'x="76" y="128" width="28" height="16" rx="5"/>'+
+  '<path'+S+'d="M128,204 L345,204"/>'+
+  '<circle'+S+'cx="130" cy="272" r="34"/><circle'+S+'cx="277" cy="272" r="34"/>'+
+  '<circle'+S+'cx="130" cy="272" r="12"/><circle'+S+'cx="277" cy="272" r="12"/>'+
+  '<path'+S+'d="M40,330 L360,330"/>' },
+{ name:'パトカー', body:
+  '<path'+S+'d="M345,268 L311,268 A36 36 0 0 0 239,268 L166,268 A36 36 0 0 0 94,268 L60,268 L60,222 C60,211 68,206 78,204 L116,198 L146,152 C151,143 159,138 168,138 L246,138 C255,138 263,143 268,152 L296,198 L332,206 C340,208 345,213 345,221 Z"/>'+
+  '<rect'+S+'x="182" y="114" width="40" height="20" rx="6"/>'+
+  '<path'+S+'d="M170,156 L196,156 L196,196 L146,196 Z"/>'+
+  '<path'+S+'d="M212,156 L242,156 L258,196 L212,196 Z"/>'+
+  '<path'+S+'d="M60,232 L345,232"/>'+
+  '<circle'+S+'cx="130" cy="268" r="36"/><circle'+S+'cx="275" cy="268" r="36"/>'+
+  '<circle'+S+'cx="130" cy="268" r="13"/><circle'+S+'cx="275" cy="268" r="13"/>'+
+  '<path'+S+'d="M40,330 L360,330"/>' },
+{ name:'きゅうきゅうしゃ', body:
+  '<path'+S+'d="M345,272 L311,272 A34 34 0 0 0 243,272 L164,272 A34 34 0 0 0 96,272 L58,272 L58,150 C58,138 68,130 80,130 L292,130 C320,130 340,152 345,185 Z"/>'+
+  '<path'+S+'d="M285,142 L316,142 L330,185 L285,185 Z"/>'+
+  '<path'+S+'d="M150,175 L170,175 L170,190 L185,190 L185,210 L170,210 L170,225 L150,225 L150,210 L135,210 L135,190 L150,190 Z"/>'+
+  '<rect'+S+'x="150" y="106" width="30" height="24" rx="6"/>'+
+  '<circle'+S+'cx="130" cy="272" r="34"/><circle'+S+'cx="277" cy="272" r="34"/>'+
+  '<circle'+S+'cx="130" cy="272" r="12"/><circle'+S+'cx="277" cy="272" r="12"/>'+
+  '<path'+S+'d="M40,330 L360,330"/>' },
+{ name:'バス', body:
+  '<path'+S+'d="M350,272 L316,272 A30 30 0 0 0 256,272 L144,272 A30 30 0 0 0 84,272 L50,272 L50,142 C50,130 58,122 70,122 L330,122 C342,122 350,130 350,142 Z"/>'+
+  '<rect'+S+'x="66" y="142" width="52" height="46" rx="8"/>'+
+  '<rect'+S+'x="130" y="142" width="52" height="46" rx="8"/>'+
+  '<rect'+S+'x="194" y="142" width="52" height="46" rx="8"/>'+
+  '<rect'+S+'x="272" y="142" width="52" height="112" rx="8"/>'+
+  '<path'+S+'d="M298,142 L298,254"/>'+
+  '<path'+S+'d="M50,214 L266,214"/>'+
+  '<circle'+S+'cx="114" cy="272" r="30"/><circle'+S+'cx="286" cy="272" r="30"/>'+
+  '<circle'+S+'cx="114" cy="272" r="11"/><circle'+S+'cx="286" cy="272" r="11"/>'+
+  '<path'+S+'d="M40,330 L360,330"/>' },
+{ name:'トラック', body:
+  '<path'+S+'d="M55,250 L55,178 C55,168 62,162 72,162 L116,162 L142,204 L142,250 Z"/>'+
+  '<path'+S+'d="M70,176 L110,176 L128,206 L70,206 Z"/>'+
+  '<rect'+S+'x="150" y="118" width="195" height="132" rx="10"/>'+
+  '<circle'+S+'cx="98" cy="278" r="28"/><circle'+S+'cx="282" cy="278" r="28"/>'+
+  '<circle'+S+'cx="98" cy="278" r="10"/><circle'+S+'cx="282" cy="278" r="10"/>'+
+  '<path'+S+'d="M40,330 L360,330"/>' },
+{ name:'ショベルカー', body:
+  '<rect'+S+'x="115" y="252" width="165" height="52" rx="26"/>'+
+  '<circle'+S+'cx="145" cy="278" r="13"/><circle'+S+'cx="197" cy="278" r="13"/><circle'+S+'cx="249" cy="278" r="13"/>'+
+  '<rect'+S+'x="130" y="160" width="105" height="88" rx="12"/>'+
+  '<rect'+S+'x="145" y="175" width="45" height="40" rx="6"/>'+
+  '<path'+S+'d="M235,190 L305,145 L345,205"/>'+
+  '<path'+S+'d="M345,205 L372,238 C352,254 326,246 322,224 Z"/>'+
+  '<path'+S+'d="M40,330 L360,330"/>' },
+{ name:'ダンプカー', body:
+  '<path'+S+'d="M55,250 L55,178 C55,168 62,162 72,162 L116,162 L142,204 L142,250 Z"/>'+
+  '<path'+S+'d="M70,176 L110,176 L128,206 L70,206 Z"/>'+
+  '<path'+S+'d="M150,240 L335,240 L358,140 L172,162 Z"/>'+
+  '<circle'+S+'cx="98" cy="278" r="28"/><circle'+S+'cx="240" cy="278" r="28"/><circle'+S+'cx="308" cy="278" r="28"/>'+
+  '<circle'+S+'cx="98" cy="278" r="10"/><circle'+S+'cx="240" cy="278" r="10"/><circle'+S+'cx="308" cy="278" r="10"/>'+
+  '<path'+S+'d="M40,330 L360,330"/>' },
+{ name:'レーシングカー', body:
+  '<path'+S+'d="M360,268 L324,268 A34 34 0 0 0 256,268 L144,268 A34 34 0 0 0 76,268 L40,268 L40,250 C55,236 82,230 102,228 C130,202 178,192 218,197 C252,202 282,218 298,230 C328,233 352,242 360,254 Z"/>'+
+  '<path'+S+'d="M172,224 C182,204 220,204 230,224"/>'+
+  '<path'+S+'d="M320,228 L344,196 L368,196"/>'+
+  '<circle'+S+'cx="196" cy="244" r="17"/>'+
+  '<circle'+S+'cx="110" cy="268" r="34"/><circle'+S+'cx="290" cy="268" r="34"/>'+
+  '<circle'+S+'cx="110" cy="268" r="12"/><circle'+S+'cx="290" cy="268" r="12"/>'+
+  '<path'+S+'d="M40,330 L360,330"/>' },
+{ name:'タクシー', body:
+  '<path'+S+'d="M345,268 L311,268 A36 36 0 0 0 239,268 L166,268 A36 36 0 0 0 94,268 L60,268 L60,222 C60,211 68,206 78,204 L116,198 L146,152 C151,143 159,138 168,138 L246,138 C255,138 263,143 268,152 L296,198 L332,206 C340,208 345,213 345,221 Z"/>'+
+  '<rect'+S+'x="180" y="112" width="44" height="24" rx="7"/>'+
+  '<path'+S+'d="M170,156 L196,156 L196,196 L146,196 Z"/>'+
+  '<path'+S+'d="M212,156 L242,156 L258,196 L212,196 Z"/>'+
+  '<rect'+F+'x="86" y="222" width="13" height="13"/><rect'+F+'x="112" y="235" width="13" height="13"/>'+
+  '<rect'+F+'x="290" y="222" width="13" height="13"/><rect'+F+'x="316" y="235" width="13" height="13"/>'+
+  '<circle'+S+'cx="130" cy="268" r="36"/><circle'+S+'cx="275" cy="268" r="36"/>'+
+  '<circle'+S+'cx="130" cy="268" r="13"/><circle'+S+'cx="275" cy="268" r="13"/>'+
+  '<path'+S+'d="M40,330 L360,330"/>' }
+]},
+
+/* ---------------- でんしゃ ---------------- */
+{ name:'でんしゃ', pics:[
+{ name:'エスエル', body:
+  '<rect'+S+'x="65" y="115" width="115" height="135" rx="16"/>'+
+  '<rect'+S+'x="180" y="168" width="150" height="82" rx="10"/>'+
+  '<rect'+S+'x="288" y="118" width="32" height="50" rx="6"/>'+
+  '<rect'+S+'x="88" y="138" width="70" height="55" rx="8"/>'+
+  '<circle'+S+'cx="112" cy="278" r="28"/><circle'+S+'cx="215" cy="278" r="28"/><circle'+S+'cx="292" cy="278" r="28"/>'+
+  '<path'+S+'d="M50,322 L355,322"/>'+
+  '<path'+S+'d="M300,92 C288,72 310,55 326,66 C332,44 366,50 362,72 C380,76 376,100 358,96 C342,104 306,104 300,92 Z"/>' },
+{ name:'しんかんせん', body:
+  '<path'+S+'d="M38,258 L38,206 C38,152 92,132 172,132 L342,132 C354,132 362,140 362,152 L362,258 Z"/>'+
+  '<path'+S+'d="M76,168 L130,148 L130,180 L82,184 Z"/>'+
+  '<rect'+S+'x="170" y="152" width="28" height="26" rx="6"/>'+
+  '<rect'+S+'x="215" y="152" width="28" height="26" rx="6"/>'+
+  '<rect'+S+'x="260" y="152" width="28" height="26" rx="6"/>'+
+  '<rect'+S+'x="305" y="152" width="28" height="26" rx="6"/>'+
+  '<path'+S+'d="M38,212 L362,212"/>'+
+  '<circle'+S+'cx="110" cy="278" r="16"/><circle'+S+'cx="170" cy="278" r="16"/><circle'+S+'cx="250" cy="278" r="16"/><circle'+S+'cx="310" cy="278" r="16"/>'+
+  '<path'+S+'d="M30,308 L370,308"/>' },
+{ name:'つうきんでんしゃ', body:
+  '<rect'+S+'x="52" y="118" width="296" height="152" rx="20"/>'+
+  '<rect'+S+'x="92" y="146" width="44" height="96" rx="8"/>'+
+  '<rect'+S+'x="264" y="146" width="44" height="96" rx="8"/>'+
+  '<path'+S+'d="M114,146 L114,242 M286,146 L286,242"/>'+
+  '<rect'+S+'x="152" y="146" width="96" height="48" rx="8"/>'+
+  '<path'+S+'d="M52,226 L92,226 M136,226 L264,226 M308,226 L348,226"/>'+
+  '<circle'+S+'cx="120" cy="290" r="22"/><circle'+S+'cx="280" cy="290" r="22"/>'+
+  '<path'+S+'d="M40,322 L360,322"/>' },
+{ name:'ろめんでんしゃ', body:
+  '<path'+S+'d="M30,64 L370,64"/>'+
+  '<path'+S+'d="M200,138 L185,66"/>'+
+  '<rect'+S+'x="62" y="138" width="276" height="128" rx="18"/>'+
+  '<rect'+S+'x="78" y="158" width="44" height="44" rx="8"/>'+
+  '<rect'+S+'x="146" y="158" width="44" height="44" rx="8"/>'+
+  '<rect'+S+'x="214" y="158" width="44" height="44" rx="8"/>'+
+  '<rect'+S+'x="282" y="158" width="44" height="44" rx="8"/>'+
+  '<path'+S+'d="M62,226 L338,226"/>'+
+  '<circle'+S+'cx="120" cy="284" r="20"/><circle'+S+'cx="280" cy="284" r="20"/>'+
+  '<path'+S+'d="M40,314 L360,314"/>' },
+{ name:'モノレール', body:
+  '<path'+S+'d="M60,262 L60,200 C60,172 84,152 116,152 L284,152 C316,152 340,172 340,200 L340,262 Z"/>'+
+  '<rect'+S+'x="84" y="176" width="44" height="36" rx="12"/>'+
+  '<rect'+S+'x="148" y="176" width="44" height="36" rx="12"/>'+
+  '<rect'+S+'x="212" y="176" width="44" height="36" rx="12"/>'+
+  '<rect'+S+'x="276" y="176" width="44" height="36" rx="12"/>'+
+  '<rect'+S+'x="28" y="262" width="344" height="26" rx="6"/>'+
+  '<path'+S+'d="M185,288 L185,390 M215,288 L215,390"/>' },
+{ name:'かもつれっしゃ', body:
+  '<rect'+S+'x="42" y="150" width="100" height="96" rx="12"/>'+
+  '<rect'+S+'x="58" y="166" width="38" height="34" rx="6"/>'+
+  '<rect'+S+'x="108" y="122" width="22" height="28" rx="4"/>'+
+  '<rect'+S+'x="156" y="180" width="92" height="66" rx="8"/>'+
+  '<rect'+S+'x="262" y="180" width="92" height="66" rx="8"/>'+
+  '<path'+S+'d="M142,220 L156,220 M248,220 L262,220"/>'+
+  '<path'+S+'d="M202,180 L202,246 M308,180 L308,246"/>'+
+  '<circle'+S+'cx="70" cy="266" r="18"/><circle'+S+'cx="114" cy="266" r="18"/>'+
+  '<circle'+S+'cx="180" cy="266" r="16"/><circle'+S+'cx="224" cy="266" r="16"/>'+
+  '<circle'+S+'cx="286" cy="266" r="16"/><circle'+S+'cx="330" cy="266" r="16"/>'+
+  '<path'+S+'d="M30,296 L370,296"/>' },
+{ name:'とっきゅう', body:
+  '<path'+S+'d="M40,258 L40,190 C40,146 70,128 120,128 L340,128 C352,128 360,136 360,148 L360,258 Z"/>'+
+  '<path'+S+'d="M62,168 L118,148 L118,184 L66,188 Z"/>'+
+  '<rect'+S+'x="150" y="150" width="190" height="30" rx="10"/>'+
+  '<path'+S+'d="M40,208 L360,208 M40,228 L360,228"/>'+
+  '<circle'+S+'cx="110" cy="278" r="16"/><circle'+S+'cx="170" cy="278" r="16"/><circle'+S+'cx="250" cy="278" r="16"/><circle'+S+'cx="310" cy="278" r="16"/>'+
+  '<path'+S+'d="M30,308 L370,308"/>' },
+{ name:'ちかてつ', body:
+  '<path'+S+'d="M48,348 C48,150 118,44 200,44 C282,44 352,150 352,348"/>'+
+  '<rect'+S+'x="112" y="120" width="176" height="212" rx="24"/>'+
+  '<rect'+S+'x="134" y="142" width="132" height="64" rx="10"/>'+
+  '<circle'+S+'cx="148" cy="290" r="14"/><circle'+S+'cx="252" cy="290" r="14"/>'+
+  '<path'+S+'d="M48,352 L352,352"/>' },
+{ name:'ケーブルカー', body:
+  '<path'+S+'d="M24,120 L376,64"/>'+
+  '<path'+S+'d="M200,150 L188,98"/>'+
+  '<g transform="rotate(-14 200 230)">'+
+  '<rect'+S+'x="110" y="180" width="180" height="100" rx="14"/>'+
+  '<rect'+S+'x="126" y="198" width="36" height="34" rx="6"/>'+
+  '<rect'+S+'x="182" y="198" width="36" height="34" rx="6"/>'+
+  '<rect'+S+'x="238" y="198" width="36" height="34" rx="6"/>'+
+  '<circle'+S+'cx="150" cy="296" r="14"/><circle'+S+'cx="250" cy="296" r="14"/>'+
+  '</g>'+
+  '<path'+S+'d="M24,336 L376,224"/>' },
+{ name:'トロッコ', body:
+  '<path'+S+'d="M120,185 C128,152 162,152 170,185 M170,185 C180,148 216,148 226,185 M226,185 C236,154 272,154 280,185"/>'+
+  '<path'+S+'d="M105,185 L295,185 L272,295 L128,295 Z"/>'+
+  '<path'+S+'d="M150,185 L142,295 M200,185 L200,295 M250,185 L258,295"/>'+
+  '<circle'+S+'cx="152" cy="318" r="22"/><circle'+S+'cx="248" cy="318" r="22"/>'+
+  '<path'+S+'d="M40,348 L360,348"/>' }
+]},
+
+/* ---------------- ひこうき ---------------- */
+{ name:'ひこうき', pics:[
+{ name:'ひこうき', body:
+  '<path'+S+'d="M95,182 L70,112 L118,112 L142,180"/>'+
+  '<path'+S+'d="M52,208 C52,190 76,180 108,180 L295,180 C332,182 356,196 352,214 C348,230 315,240 285,240 L105,240 C74,240 52,226 52,208 Z"/>'+
+  '<path'+S+'d="M185,238 L135,318 L180,318 L238,240"/>'+
+  '<circle'+S+'cx="120" cy="204" r="7"/><circle'+S+'cx="150" cy="204" r="7"/><circle'+S+'cx="180" cy="204" r="7"/>'+
+  '<circle'+S+'cx="210" cy="204" r="7"/><circle'+S+'cx="240" cy="204" r="7"/><circle'+S+'cx="270" cy="204" r="7"/>' },
+{ name:'プロペラき', body:
+  '<path'+S+'d="M95,185 L68,125 L112,132 L128,172"/>'+
+  '<ellipse'+S+'cx="185" cy="140" rx="90" ry="17"/>'+
+  '<ellipse'+S+'cx="195" cy="205" rx="118" ry="48"/>'+
+  '<circle'+S+'cx="316" cy="205" r="10"/>'+
+  '<path'+S+'d="M316,193 L316,148 M316,217 L316,262"/>'+
+  '<circle'+S+'cx="240" cy="195" r="16"/>'+
+  '<path'+S+'d="M160,250 L160,278 M230,250 L230,278"/>'+
+  '<circle'+S+'cx="160" cy="290" r="13"/><circle'+S+'cx="230" cy="290" r="13"/>' },
+{ name:'ヘリコプター', body:
+  '<path'+S+'d="M60,108 L300,108 M180,108 L180,140"/>'+
+  '<path'+S+'d="M255,195 L352,182 L352,208 L256,228"/>'+
+  '<path'+S+'d="M352,152 L352,238"/>'+
+  '<path'+S+'d="M100,215 C100,168 135,140 180,140 C232,140 262,175 258,220 C254,260 215,282 172,282 C132,282 100,258 100,215 Z"/>'+
+  '<circle'+S+'cx="152" cy="198" r="28"/>'+
+  '<path'+S+'d="M112,308 L240,308 M132,282 L132,308 M212,282 L212,308"/>' },
+{ name:'ききゅう', body:
+  '<path'+S+'d="M200,28 C282,28 322,92 322,152 C322,222 258,262 234,288 L166,288 C142,262 78,222 78,152 C78,92 118,28 200,28 Z"/>'+
+  '<path'+S+'d="M158,34 C126,100 132,222 172,286 M242,34 C274,100 268,222 228,286 M200,28 L200,288"/>'+
+  '<path'+S+'d="M168,290 L174,322 M232,290 L226,322"/>'+
+  '<rect'+S+'x="168" y="322" width="64" height="48" rx="8"/>'+
+  '<path'+S+'d="M168,338 L232,338 M168,354 L232,354 M190,322 L190,370 M210,322 L210,370"/>' },
+{ name:'ひこうせん', body:
+  '<ellipse'+S+'cx="205" cy="160" rx="148" ry="66"/>'+
+  '<path'+S+'d="M70,120 L30,88 L40,152 M70,200 L30,232 L40,168"/>'+
+  '<path'+S+'d="M180,224 L178,252 M230,224 L232,252"/>'+
+  '<rect'+S+'x="168" y="252" width="74" height="30" rx="8"/>'+
+  '<circle'+F+'cx="188" cy="267" r="4"/><circle'+F+'cx="205" cy="267" r="4"/><circle'+F+'cx="222" cy="267" r="4"/>' },
+{ name:'ユーフォー', body:
+  '<path'+S+'d="M138,158 C138,105 262,105 262,158"/>'+
+  '<ellipse'+S+'cx="200" cy="182" rx="142" ry="44"/>'+
+  '<circle'+S+'cx="110" cy="200" r="9"/><circle'+S+'cx="155" cy="212" r="9"/><circle'+S+'cx="200" cy="216" r="9"/>'+
+  '<circle'+S+'cx="245" cy="212" r="9"/><circle'+S+'cx="290" cy="200" r="9"/>'+
+  '<path'+S+'d="M158,222 L118,320 M242,222 L282,320"/>'+
+  star(90,70,15,6,4)+star(320,56,12,5,4)+star(345,120,10,4,4) },
+{ name:'パラシュート', body:
+  '<path'+S+'d="M78,158 C78,58 322,58 322,158"/>'+
+  '<path'+S+'d="M78,158 C94,142 112,142 127,158 C142,142 161,142 176,158 C191,142 210,142 225,158 C240,142 259,142 274,158 C289,142 307,142 322,158"/>'+
+  '<path'+S+'d="M78,158 L186,292 M127,158 L192,292 M225,158 L204,292 M322,158 L214,292"/>'+
+  '<circle'+S+'cx="200" cy="312" r="20"/>'+
+  '<path'+S+'d="M200,332 L200,362 M200,340 L178,352 M200,340 L222,352 M200,362 L184,388 M200,362 L216,388"/>' },
+{ name:'ジェットき', body:
+  '<path'+S+'d="M180,160 L70,280 L70,312 L180,272 Z"/>'+
+  '<path'+S+'d="M220,160 L330,280 L330,312 L220,272 Z"/>'+
+  '<path'+S+'d="M180,312 L132,360 L132,380 L180,352 Z"/>'+
+  '<path'+S+'d="M220,312 L268,360 L268,380 L220,352 Z"/>'+
+  '<path'+S+'d="M200,28 C215,58 220,100 220,150 L220,300 C220,332 212,352 200,362 C188,352 180,332 180,300 L180,150 C180,100 185,58 200,28 Z"/>'+
+  '<ellipse'+S+'cx="200" cy="118" rx="14" ry="26"/>' },
+{ name:'ふうせん', body:
+  '<ellipse'+S+'cx="150" cy="130" rx="62" ry="72"/>'+
+  '<path'+S+'d="M140,202 L150,216 L160,202"/>'+
+  '<path'+S+'d="M150,216 C130,270 170,320 155,388"/>'+
+  '<ellipse'+S+'cx="268" cy="110" rx="52" ry="62"/>'+
+  '<path'+S+'d="M258,172 L268,186 L278,172"/>'+
+  '<path'+S+'d="M268,186 C290,250 250,300 262,370"/>'+
+  '<path'+S+'d="M120,90 C112,102 108,116 110,130 M240,76 C232,86 228,98 230,110"/>'+
+  '<path'+S+'d="M60,300 C48,282 68,266 84,274 C90,256 118,260 118,278 C134,278 138,298 124,304 C104,310 70,310 60,300 Z"/>' },
+{ name:'ロケット', body:
+  '<path'+S+'d="M200,28 C246,74 262,150 262,220 L262,292 L138,292 L138,220 C138,150 154,74 200,28 Z"/>'+
+  '<circle'+S+'cx="200" cy="158" r="36"/>'+
+  '<path'+S+'d="M138,236 C106,256 92,292 92,318 L138,294"/>'+
+  '<path'+S+'d="M262,236 C294,256 308,292 308,318 L262,294"/>'+
+  '<path'+S+'d="M162,318 C168,350 184,364 200,386 C216,364 232,350 238,318"/>'+
+  '<path'+S+'d="M76,100 L76,124 M64,112 L88,112"/>'+
+  '<path'+S+'d="M330,150 L330,174 M318,162 L342,162"/>'+
+  '<circle'+S+'cx="322" cy="66" r="9"/>' }
+]},
+
+/* ---------------- りょうり ---------------- */
+{ name:'りょうり', pics:[
+{ name:'おにぎり', body:
+  '<path'+S+'d="M60,300 C60,336 340,336 340,300"/>'+
+  '<path'+S+'d="M200,68 C216,68 228,80 238,96 L304,204 C318,228 306,254 276,254 L124,254 C94,254 82,228 96,204 L162,96 C172,80 184,68 200,68 Z"/>'+
+  '<rect'+S+'x="168" y="196" width="64" height="58" rx="6"/>'+
+  eyes(172,228,150,6)+
+  smile(200,168,16)+
+  '<path'+S+'d="M140,205 L150,212 M255,200 L263,208"/>' },
+{ name:'ケーキ', body:
+  '<path'+S+'d="M52,342 C52,368 348,368 348,342"/>'+
+  '<path'+S+'d="M88,262 L312,262 L312,342 L88,342 Z"/>'+
+  '<path'+S+'d="M124,196 L276,196 L276,262 L124,262 Z"/>'+
+  '<path'+S+'d="M124,210 C136,222 148,222 160,210 C172,222 184,222 196,210 C208,222 220,222 232,210 C244,222 256,222 268,210"/>'+
+  '<rect'+S+'x="192" y="130" width="16" height="66" rx="6"/>'+
+  '<path'+S+'d="M200,122 C190,108 194,92 200,84 C206,92 210,108 200,122 Z"/>'+
+  '<circle'+S+'cx="106" cy="250" r="11"/><circle'+S+'cx="294" cy="250" r="11"/>'+
+  '<circle'+S+'cx="150" cy="300" r="11"/><circle'+S+'cx="200" cy="300" r="11"/><circle'+S+'cx="250" cy="300" r="11"/>' },
+{ name:'アイスクリーム', body:
+  '<path'+S+'d="M148,216 L200,382 L252,216"/>'+
+  '<path'+S+'d="M162,262 L238,262 M176,308 L224,308 M172,232 L212,352 M228,232 L188,352"/>'+
+  '<path'+S+'d="M140,216 C128,140 272,140 260,216 Z"/>'+
+  '<circle'+S+'cx="200" cy="112" r="52"/>'+
+  '<circle'+S+'cx="200" cy="46" r="13"/>'+
+  '<path'+S+'d="M200,33 C202,20 212,14 220,14"/>'+
+  '<path'+S+'d="M175,95 L185,103 M215,90 L225,98 M195,130 L205,138"/>' },
+{ name:'ハンバーガー', body:
+  '<path'+S+'d="M96,162 C96,88 304,88 304,162 Z"/>'+
+  '<path'+S+'d="M160,118 L168,124 M222,108 L230,114 M188,138 L196,144 M250,132 L258,138"/>'+
+  '<path'+S+'d="M92,162 C102,182 116,182 126,166 C134,182 150,182 158,166 C166,182 182,182 190,166 C198,182 214,182 222,166 C230,182 246,182 254,166 C262,182 278,182 286,166 C294,180 304,178 308,162"/>'+
+  '<rect'+S+'x="98" y="192" width="204" height="30" rx="15"/>'+
+  '<path'+S+'d="M98,232 L302,232 L302,252 C302,272 288,282 268,282 L132,282 C112,282 98,272 98,252 Z"/>' },
+{ name:'ピザ', body:
+  '<path'+S+'d="M200,372 L94,96 C162,60 238,60 306,96 Z"/>'+
+  '<path'+S+'d="M94,96 C162,60 238,60 306,96 L294,128 C232,96 168,96 106,128 Z"/>'+
+  '<circle'+S+'cx="168" cy="170" r="17"/><circle'+S+'cx="235" cy="192" r="15"/>'+
+  '<circle'+S+'cx="190" cy="250" r="14"/><circle'+S+'cx="210" cy="308" r="11"/>' },
+{ name:'ラーメン', body:
+  '<path'+S+'d="M150,60 C142,80 158,92 150,112 M200,48 C192,68 208,80 200,100 M250,60 C242,80 258,92 250,112"/>'+
+  '<path'+S+'d="M262,52 L318,166 M282,44 L334,152"/>'+
+  '<circle'+S+'cx="252" cy="158" r="22"/>'+
+  '<path'+S+'d="M252,158 C262,158 264,148 256,145 C246,142 240,152 246,160"/>'+
+  '<ellipse'+S+'cx="170" cy="160" rx="26" ry="16"/><circle'+S+'cx="170" cy="160" r="8"/>'+
+  '<path'+S+'d="M64,178 L336,178 C336,258 282,318 200,318 C118,318 64,258 64,178 Z"/>'+
+  '<path'+S+'d="M84,178 C88,162 100,162 104,178 C108,162 120,162 124,178 C128,162 140,162 144,178"/>'+
+  '<path'+S+'d="M158,318 L148,348 L252,348 L242,318"/>' },
+{ name:'ホットケーキ', body:
+  '<ellipse'+S+'cx="200" cy="310" rx="148" ry="28"/>'+
+  '<path'+S+'d="M104,238 L104,252 C104,272 296,272 296,252 L296,238"/>'+
+  '<path'+S+'d="M98,176 L98,216 C98,236 302,236 302,216 L302,176"/>'+
+  '<ellipse'+S+'cx="200" cy="170" rx="102" ry="26"/>'+
+  '<rect'+S+'x="178" y="150" width="44" height="22" rx="4"/>' },
+{ name:'ドーナツ', body:
+  '<circle'+S+'cx="200" cy="195" r="98"/>'+
+  '<circle'+S+'cx="200" cy="195" r="34"/>'+
+  '<path'+S+'d="M150,140 L164,132 M240,135 L254,143 M275,190 L289,182 M262,250 L274,260 M180,262 L166,256 M128,232 L114,226 M205,120 L205,134 M298,158 L286,150"/>' },
+{ name:'おすし', body:
+  '<path'+S+'d="M112,238 C108,282 150,306 200,306 C250,306 292,282 288,238"/>'+
+  '<path'+S+'d="M88,210 C82,170 128,150 200,150 C272,150 318,170 312,210 C304,238 260,252 200,252 C140,252 96,238 88,210 Z"/>'+
+  '<path'+S+'d="M150,158 C142,190 142,220 150,246 M200,152 C194,186 194,218 200,250 M250,158 C258,190 258,220 250,246"/>' },
+{ name:'パン', body:
+  '<path'+S+'d="M112,300 L112,152 C112,112 142,96 166,106 C182,88 218,88 234,106 C258,96 288,112 288,152 L288,300 Z"/>'+
+  eyes(172,228,200,6)+
+  smile(200,224,16) }
+]},
+
+/* ---------------- しょくぶつ ---------------- */
+{ name:'しょくぶつ', pics:[
+{ name:'き', body:
+  '<path'+S+'d="M200,42 C246,42 270,68 268,96 C304,102 318,136 304,164 C324,192 306,226 272,230 C268,260 232,274 202,262 C172,276 134,262 130,230 C96,226 78,192 98,164 C84,136 98,102 134,96 C132,68 156,42 200,42 Z"/>'+
+  '<path'+S+'d="M182,266 L176,388 M218,266 L224,388"/>'+
+  '<path'+S+'d="M120,388 L280,388"/>'+
+  '<circle'+S+'cx="160" cy="140" r="13"/><circle'+S+'cx="240" cy="120" r="13"/><circle'+S+'cx="200" cy="200" r="13"/>' },
+{ name:'サボテン', body:
+  '<path'+S+'d="M172,318 L172,116 C172,84 228,84 228,116 L228,318"/>'+
+  '<path'+S+'d="M172,212 L140,212 C114,212 102,190 102,168 C102,152 128,152 128,168 C128,178 132,184 144,184 L172,184"/>'+
+  '<path'+S+'d="M228,242 L260,242 C286,242 298,220 298,198 C298,182 272,182 272,198 C272,208 268,214 256,214 L228,214"/>'+
+  '<rect'+S+'x="142" y="318" width="116" height="16" rx="6"/>'+
+  '<path'+S+'d="M152,334 L248,334 L238,388 L162,388 Z"/>'+
+  '<path'+S+'d="M186,120 L178,112 M214,120 L222,112 M186,170 L178,162 M214,190 L222,182 M186,250 L178,242 M214,280 L222,272 M118,160 L110,152 M284,192 L292,184"/>' },
+{ name:'きのこ', body:
+  '<path'+S+'d="M84,182 C84,92 316,92 316,182 Z"/>'+
+  '<circle'+S+'cx="150" cy="132" r="18"/><circle'+S+'cx="232" cy="112" r="14"/><circle'+S+'cx="272" cy="152" r="11"/>'+
+  '<path'+S+'d="M152,182 L148,286 C148,316 252,316 252,286 L248,182"/>'+
+  eyes(178,222,230,6)+
+  smile(200,252,14)+
+  '<path'+S+'d="M80,340 L320,340"/>'+
+  '<path'+S+'d="M96,340 C104,322 112,322 118,340 M282,340 C290,322 298,322 304,340"/>' },
+{ name:'ふたば', body:
+  '<path'+S+'d="M200,214 C158,196 132,156 142,112 C186,124 204,168 200,214 Z"/>'+
+  '<path'+S+'d="M200,214 C242,196 268,156 258,112 C214,124 196,168 200,214 Z"/>'+
+  '<path'+S+'d="M200,214 L200,306"/>'+
+  '<path'+S+'d="M96,344 C128,306 272,306 304,344 Z"/>' },
+{ name:'クローバー', body:
+  (function(){ var s='';
+    for(var a=0;a<360;a+=90){
+      s+='<path'+S+'d="M200,162 C172,158 158,132 168,108 C175,90 197,88 200,104 C203,88 225,90 232,108 C242,132 228,158 200,162 Z" transform="rotate('+a+' 200 168)"/>';
+    } return s; })()+
+  '<path'+S+'d="M200,250 C214,296 196,340 206,386"/>' },
+{ name:'どんぐり', body:
+  '<path'+S+'d="M200,86 C200,70 208,62 218,58"/>'+
+  '<path'+S+'d="M122,152 C122,240 158,304 200,304 C242,304 278,240 278,152"/>'+
+  '<path'+S+'d="M122,152 C122,86 278,86 278,152 Z"/>'+
+  '<path'+S+'d="M150,100 L176,152 M186,90 L206,152 M224,90 L240,152 M256,104 L270,140"/>'+
+  eyes(172,228,200,7)+
+  smile(200,228,14) },
+{ name:'もみじ', body:
+  '<path'+S+'d="M200,40 L215,90 L255,60 L245,115 L300,105 L268,150 L320,170 L262,185 L285,235 L230,210 L200,265 L170,210 L115,235 L138,185 L80,170 L132,150 L100,105 L155,115 L145,60 L185,90 Z"/>'+
+  '<path'+S+'d="M200,255 L200,60 M200,255 L118,120 M200,255 L282,120 M200,255 L100,178 M200,255 L300,178"/>'+
+  '<path'+S+'d="M200,265 L200,340"/>' },
+{ name:'にんじん', body:
+  '<path'+S+'d="M200,112 L200,58 M178,114 C160,92 152,66 158,42 M222,114 C240,92 248,66 242,42"/>'+
+  '<path'+S+'d="M168,118 C146,124 140,152 150,194 L184,332 C190,354 210,354 216,332 L250,194 C260,152 254,124 232,118 C212,110 188,110 168,118 Z"/>'+
+  '<path'+S+'d="M162,180 L196,186 M172,240 L212,246 M184,296 L210,300"/>' },
+{ name:'トマト', body:
+  '<ellipse'+S+'cx="200" cy="215" rx="104" ry="92"/>'+
+  '<path'+S+'d="M200,124 L200,94"/>'+
+  '<path'+S+'d="M200,126 C182,110 152,104 136,114 M200,126 C192,100 178,84 162,78 M200,126 C200,96 206,76 216,64 M200,126 C216,100 236,88 252,84 M200,126 C224,112 250,110 264,120"/>'+
+  '<path'+S+'d="M128,180 C122,196 120,214 124,230"/>' },
+{ name:'ぶどう', body:
+  '<path'+S+'d="M200,118 L200,66 C200,54 210,46 222,44"/>'+
+  '<ellipse'+S+'cx="152" cy="86" rx="40" ry="20" transform="rotate(-25 152 86)"/>'+
+  '<circle'+S+'cx="144" cy="148" r="30"/><circle'+S+'cx="200" cy="148" r="30"/><circle'+S+'cx="256" cy="148" r="30"/>'+
+  '<circle'+S+'cx="172" cy="196" r="30"/><circle'+S+'cx="228" cy="196" r="30"/>'+
+  '<circle'+S+'cx="200" cy="244" r="30"/>' }
+]},
+
+/* ---------------- さかな ---------------- */
+{ name:'さかな', pics:[
+{ name:'さかな', body:
+  '<path'+S+'d="M58,200 C108,122 220,110 282,162 L330,122 C340,114 350,122 346,133 L326,200 L346,267 C350,278 340,286 330,278 L282,238 C220,290 108,278 58,200 Z"/>'+
+  '<circle'+F+'cx="128" cy="182" r="10"/>'+
+  '<path'+S+'d="M60,206 C74,214 86,212 94,205"/>'+
+  '<path'+S+'d="M162,212 C186,206 208,216 212,234 C194,244 168,236 162,212 Z"/>'+
+  '<path'+S+'d="M218,134 C232,178 232,224 218,266 M258,152 C268,184 268,218 258,250"/>'+
+  '<circle'+S+'cx="340" cy="72" r="11"/><circle'+S+'cx="362" cy="42" r="7"/>' },
+{ name:'きんぎょ', body:
+  '<path'+S+'d="M232,175 C288,132 348,130 368,158 C344,168 338,185 348,200 C322,222 268,212 232,212"/>'+
+  '<circle'+S+'cx="165" cy="195" r="72"/>'+
+  '<path'+S+'d="M140,126 C148,94 186,88 202,108"/>'+
+  '<path'+S+'d="M150,265 C158,286 178,290 190,278"/>'+
+  '<circle'+F+'cx="135" cy="180" r="10"/>'+
+  '<path'+S+'d="M96,205 C104,212 114,212 120,207"/>'+
+  '<circle'+S+'cx="330" cy="80" r="11"/><circle'+S+'cx="352" cy="50" r="7"/>' },
+{ name:'エンゼルフィッシュ', body:
+  '<path'+S+'d="M185,128 C182,80 214,50 250,52 C238,84 232,112 226,136"/>'+
+  '<path'+S+'d="M185,272 C182,320 214,350 250,348 C238,316 232,288 226,264"/>'+
+  '<path'+S+'d="M262,180 C300,160 330,160 348,172 C338,190 338,210 348,228 C330,240 300,240 262,220"/>'+
+  '<path'+S+'d="M148,200 C148,138 192,112 236,142 C268,164 268,236 236,258 C192,288 148,262 148,200 Z"/>'+
+  '<path'+S+'d="M196,124 C188,176 188,226 196,276 M232,146 C226,182 226,220 232,256"/>'+
+  '<circle'+F+'cx="176" cy="180" r="9"/>' },
+{ name:'サメ', body:
+  '<path'+S+'d="M178,140 C182,96 214,80 240,84 C226,106 224,128 220,145"/>'+
+  '<path'+S+'d="M338,192 C360,166 378,158 390,162 C382,182 382,226 390,246 C378,250 360,242 340,218"/>'+
+  '<path'+S+'d="M48,205 C90,148 175,128 245,146 C300,160 336,184 352,205 C336,228 300,252 245,264 C175,282 90,262 48,205 Z"/>'+
+  '<path'+S+'d="M170,238 C160,272 168,296 186,304 C198,288 198,262 192,244"/>'+
+  '<path'+S+'d="M226,170 C232,192 232,216 226,238 M248,172 C254,192 254,214 248,236"/>'+
+  '<circle'+F+'cx="110" cy="185" r="9"/>'+
+  '<path'+S+'d="M72,228 C95,244 128,247 155,240"/>'+
+  '<path'+S+'d="M84,234 L92,244 L100,235 L108,245 L116,236"/>' },
+{ name:'まんぼう', body:
+  '<path'+S+'d="M210,96 C224,56 258,44 280,52 C268,80 256,102 246,116"/>'+
+  '<path'+S+'d="M210,304 C224,344 258,356 280,348 C268,320 256,298 246,284"/>'+
+  '<ellipse'+S+'cx="190" cy="200" rx="88" ry="108"/>'+
+  '<path'+S+'d="M272,164 C292,180 294,222 274,240"/>'+
+  '<circle'+F+'cx="135" cy="175" r="9"/>'+
+  '<circle'+S+'cx="108" cy="218" r="9"/>' },
+{ name:'ふぐ', body:
+  spokes(195,200,14,96,120)+
+  '<circle'+S+'cx="195" cy="200" r="92"/>'+
+  '<path'+S+'d="M283,178 C312,162 330,162 342,172 C334,188 334,212 342,228 C330,238 312,238 283,222"/>'+
+  eyes(160,230,172,9)+
+  '<circle'+S+'cx="195" cy="228" r="12"/>' },
+{ name:'タツノオトシゴ', body:
+  '<path'+S+'d="M196,58 C232,58 252,86 248,116 C245,140 228,156 216,170 C240,196 250,238 242,278 C234,314 208,338 180,338 C162,338 152,322 160,310 C166,300 180,302 184,312 C196,308 210,292 214,268 C218,234 206,212 190,198 C164,202 140,188 136,162 C133,142 146,128 142,112 C138,88 162,58 196,58 Z"/>'+
+  '<path'+S+'d="M152,96 L112,108 C104,111 104,122 114,124 L150,128"/>'+
+  '<circle'+F+'cx="182" cy="95" r="8"/>'+
+  '<path'+S+'d="M236,180 C258,188 262,212 250,226"/>'+
+  '<path'+S+'d="M192,210 L212,214 M196,236 L216,240 M196,262 L214,264"/>' },
+{ name:'エイ', body:
+  '<path'+S+'d="M200,118 C262,118 342,158 362,208 C322,214 272,212 246,232 C240,278 230,326 218,348 L182,348 C170,326 160,278 154,232 C128,212 78,214 38,208 C58,158 138,118 200,118 Z"/>'+
+  eyes(170,230,160,8)+
+  smile(200,186,18)+
+  '<path'+S+'d="M200,348 L200,390"/>' },
+{ name:'カジキ', body:
+  '<path'+S+'d="M86,186 L14,166 L88,202 Z"/>'+
+  '<path'+S+'d="M172,150 C164,100 202,74 244,78 C228,106 222,132 218,148"/>'+
+  '<path'+S+'d="M84,196 C132,144 232,132 286,166 L330,134 C338,128 347,135 343,145 L328,196 L343,247 C347,257 338,264 330,258 L286,226 C232,260 132,248 84,196 Z"/>'+
+  '<circle'+F+'cx="128" cy="180" r="9"/>'+
+  '<path'+S+'d="M168,212 C190,208 210,218 214,234 C196,244 172,236 168,212 Z"/>' },
+{ name:'こい', body:
+  '<path'+S+'d="M176,146 C192,118 226,116 240,136"/>'+
+  '<path'+S+'d="M60,200 C110,132 222,122 280,166 L330,130 C339,124 348,131 344,141 L326,200 L344,259 C348,269 339,276 330,270 L280,234 C222,278 110,268 60,200 Z"/>'+
+  '<circle'+F+'cx="126" cy="182" r="9"/>'+
+  '<path'+S+'d="M66,216 L44,232 M72,224 L58,242"/>'+
+  '<path'+S+'d="M140,185 a16 16 0 0 0 32,0 M180,180 a16 16 0 0 0 32,0 M160,215 a16 16 0 0 0 32,0 M200,212 a16 16 0 0 0 32,0"/>' }
+]},
+
+/* ---------------- うみのいきもの ---------------- */
+{ name:'うみ', pics:[
+{ name:'たこ', body:
+  '<path'+S+'d="M116,158 C116,68 284,68 284,158 C284,182 278,198 268,208 C238,228 162,228 132,208 C122,198 116,182 116,158 Z"/>'+
+  '<path'+S+'d="M128,214 C112,262 130,300 104,336"/>'+
+  '<path'+S+'d="M162,224 C156,270 174,304 152,342"/>'+
+  '<path'+S+'d="M200,228 C200,274 216,308 198,346"/>'+
+  '<path'+S+'d="M238,224 C244,270 226,304 248,342"/>'+
+  '<path'+S+'d="M272,214 C288,262 270,300 296,336"/>'+
+  eyes(170,230,140,9)+
+  smile(200,168,14)+
+  '<circle'+S+'cx="330" cy="80" r="10"/><circle'+S+'cx="352" cy="48" r="6"/>' },
+{ name:'いるか', body:
+  '<path'+S+'d="M186,98 C178,64 204,44 228,46 C218,68 216,88 214,100"/>'+
+  '<path'+S+'d="M308,236 C330,218 352,216 362,224 C354,236 354,246 360,258 C344,262 322,254 306,246"/>'+
+  '<path'+S+'d="M62,128 C130,84 228,90 282,142 C310,168 322,200 318,228 C296,272 232,300 108,252 C134,250 150,238 152,224 C112,218 78,178 62,128 Z"/>'+
+  '<path'+S+'d="M170,262 C168,290 180,306 196,308 C200,292 194,272 186,260"/>'+
+  '<circle'+F+'cx="110" cy="150" r="8"/>'+
+  '<path'+S+'d="M70,166 C88,174 108,174 122,168"/>' },
+{ name:'くじら', body:
+  '<path'+S+'d="M118,104 C108,80 90,70 76,73 M118,104 C124,77 140,65 156,69 M118,126 L118,106"/>'+
+  '<path'+S+'d="M342,212 C364,188 384,182 394,190 C386,202 386,216 392,230 C380,238 358,232 344,240"/>'+
+  '<path'+S+'d="M48,222 C58,150 148,110 234,130 C304,146 344,190 346,226 C348,250 334,266 312,266 L94,266 C66,266 46,248 48,222 Z"/>'+
+  '<circle'+F+'cx="98" cy="192" r="8"/>'+
+  '<path'+S+'d="M54,234 C90,250 140,252 174,244"/>'+
+  '<path'+S+'d="M60,320 C80,304 100,336 120,320 C140,304 160,336 180,320 C200,304 220,336 240,320 C260,304 280,336 300,320"/>' },
+{ name:'かめ', body:
+  '<path'+S+'d="M292,214 C318,192 344,194 352,214 C358,232 346,248 326,248 C310,248 298,240 292,230"/>'+
+  '<path'+S+'d="M108,222 C108,140 292,140 292,222 Z"/>'+
+  '<path'+S+'d="M92,222 L308,222 C308,244 292,252 270,252 L130,252 C108,252 92,244 92,222 Z"/>'+
+  '<path'+S+'d="M162,158 L200,148 L238,158 M162,158 L146,196 M238,158 L254,196 M162,158 L200,184 M238,158 L200,184 M200,184 L200,148 M200,184 L182,220 M200,184 L218,220"/>'+
+  '<circle'+F+'cx="330" cy="215" r="6"/>'+
+  '<path'+S+'d="M148,252 C144,272 162,282 174,268 M240,252 C236,272 254,282 266,268"/>'+
+  '<path'+S+'d="M96,230 L74,242 L94,246"/>' },
+{ name:'かに', body:
+  '<path'+S+'d="M170,146 L162,112 M230,146 L238,112"/>'+
+  '<circle'+S+'cx="160" cy="102" r="13"/><circle'+S+'cx="240" cy="102" r="13"/>'+
+  '<circle'+F+'cx="160" cy="102" r="5"/><circle'+F+'cx="240" cy="102" r="5"/>'+
+  '<path'+S+'d="M112,178 C82,158 62,150 52,152"/>'+
+  '<path'+S+'d="M288,178 C318,158 338,150 348,152"/>'+
+  '<circle'+S+'cx="52" cy="130" r="28"/>'+
+  '<path'+S+'d="M32,110 L52,130 L28,144"/>'+
+  '<circle'+S+'cx="348" cy="130" r="28"/>'+
+  '<path'+S+'d="M368,110 L348,130 L372,144"/>'+
+  '<ellipse'+S+'cx="200" cy="210" rx="96" ry="68"/>'+
+  '<path'+S+'d="M120,258 L84,300 M146,270 L120,314 M254,270 L280,314 M280,258 L316,300"/>'+
+  smile(200,218,18) },
+{ name:'いか', body:
+  '<path'+S+'d="M156,86 C128,92 112,112 116,136 L146,136 M244,86 C272,92 288,112 284,136 L254,136"/>'+
+  '<path'+S+'d="M200,28 C244,58 258,116 252,170 L148,170 C142,116 156,58 200,28 Z"/>'+
+  '<path'+S+'d="M148,170 L148,196 C148,216 252,216 252,196 L252,170"/>'+
+  eyes(176,224,192,9)+
+  '<path'+S+'d="M152,214 C144,258 158,296 144,336 M178,220 C174,264 188,300 176,342 M200,222 C200,268 214,304 198,346 M222,220 C226,264 212,300 224,342 M248,214 C256,258 242,296 256,336"/>' },
+{ name:'くらげ', body:
+  '<path'+S+'d="M112,178 C112,88 288,88 288,178 C288,194 278,204 262,207 C238,214 162,214 138,207 C122,204 112,194 112,178 Z"/>'+
+  '<path'+S+'d="M124,182 C142,172 158,188 176,180 C194,172 210,190 228,180 C244,172 262,186 276,180"/>'+
+  '<path'+S+'d="M148,212 C140,254 154,290 142,330 M184,215 C180,260 194,298 182,342 M220,215 C224,260 210,298 222,342 M254,212 C262,254 248,290 260,330"/>'+
+  eyes(172,228,150,8)+
+  smile(200,172,14)+
+  '<circle'+S+'cx="330" cy="80" r="10"/><circle'+S+'cx="352" cy="48" r="6"/>' },
+{ name:'ひとで', body:
+  star(200,190,150,62,5)+
+  eyes(178,222,180,7)+
+  smile(200,200,14)+
+  '<circle'+S+'cx="156" cy="208" r="9"/><circle'+S+'cx="244" cy="208" r="9"/>' },
+{ name:'やどかり', body:
+  '<circle'+S+'cx="252" cy="205" r="78"/>'+
+  '<path'+S+'d="M252,205 C288,205 298,175 274,160 C246,144 214,168 222,200 C231,234 276,242 300,220"/>'+
+  '<circle'+S+'cx="128" cy="185" r="40"/>'+
+  '<path'+S+'d="M115,148 L108,118 M142,148 L150,118"/>'+
+  '<circle'+S+'cx="106" cy="110" r="10"/><circle'+S+'cx="152" cy="110" r="10"/>'+
+  '<circle'+F+'cx="106" cy="110" r="4"/><circle'+F+'cx="152" cy="110" r="4"/>'+
+  '<path'+S+'d="M100,212 C78,220 64,236 62,254 C76,262 94,256 104,244"/>'+
+  '<path'+S+'d="M150,220 L142,272 M172,228 L172,280 M194,230 L202,278"/>'+
+  smile(126,196,10)+
+  '<path'+S+'d="M40,330 L360,330"/>' },
+{ name:'あざらし', body:
+  '<path'+S+'d="M152,198 C112,248 102,312 118,352 C140,378 176,384 200,384 C224,384 260,378 282,352 C298,312 288,248 248,198"/>'+
+  '<path'+S+'d="M118,352 C92,358 76,372 72,386 L132,386 M282,352 C308,358 324,372 328,386 L268,386"/>'+
+  '<circle'+S+'cx="200" cy="140" r="76"/>'+
+  eyes(172,228,125,8)+
+  '<path'+F+'d="M192,148 L208,148 L200,158 Z"/>'+
+  '<path'+S+'d="M200,158 C194,168 184,168 180,162 M200,158 C206,168 216,168 220,162"/>'+
+  '<circle'+F+'cx="162" cy="150" r="3"/><circle'+F+'cx="158" cy="162" r="3"/>'+
+  '<circle'+F+'cx="238" cy="150" r="3"/><circle'+F+'cx="242" cy="162" r="3"/>' }
+]}
+];
+/*ENDDATA*/
+
+var COLORS = ['#ff5a5a','#ff9d3c','#ffe14d','#7ed957','#4fc978',
+              '#5ad0f0','#4d7dff','#b06ae8','#ff8ac2','#a5713c','#4a4a4a'];
+
+/* ================= ようそ ================= */
+var menu = document.getElementById('menu');
+var paint = document.getElementById('paint');
+var editor = document.getElementById('editor');
+var tabsEl = document.getElementById('tabs');
+var grid = document.getElementById('grid');
+var customnote = document.getElementById('customnote');
+var boardP = document.getElementById('boardP');
+var boardE = document.getElementById('boardE');
+var overlay = document.getElementById('overlay');
+var palette = document.getElementById('palette');
+var cv = document.getElementById('cv');
+var ctx = cv.getContext('2d');
+var ecv = document.getElementById('ecv');
+var ectx = ecv.getContext('2d');
+
+var curTab = 0;
+var curKey = null;         // いま ぬっている え
+var curName = '';
+var progress = {};         // ぬりかけ データ (メモリ)
+var undoStack = [];
+var color = COLORS[0];
+var erasing = false;
+var brush = 34;
+
+/* ---------- じぶんの え (localStorage) ---------- */
+var LSKEY = 'nurieCustom';
+var memCustom = [];
+function loadCustom(){
+  try { return JSON.parse(localStorage.getItem(LSKEY) || '[]'); }
+  catch(e){ return memCustom; }
+}
+function saveCustomList(arr){
+  try { localStorage.setItem(LSKEY, JSON.stringify(arr)); return true; }
+  catch(e){ memCustom = arr; return false; }
+}
+
+/* ---------- メニュー ---------- */
+function svgTag(inner){
+  return '<svg viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg">' + inner + '</svg>';
+}
+var TABNAMES = CATS.map(function(c){ return c.name; }).concat(['じぶんで']);
+
+function renderTabs(){
+  tabsEl.innerHTML = '';
+  TABNAMES.forEach(function(n, i){
+    var b = document.createElement('button');
+    b.className = 'tab' + (i === curTab ? ' on' : '');
+    b.textContent = n;
+    b.addEventListener('click', function(){ curTab = i; renderTabs(); renderGrid(); });
+    tabsEl.appendChild(b);
+  });
+}
+function renderGrid(){
+  grid.innerHTML = '';
+  var isCustom = (curTab === CATS.length);
+  customnote.style.display = isCustom ? 'block' : 'none';
+  if (!isCustom) {
+    CATS[curTab].pics.forEach(function(p, i){
+      var card = document.createElement('div');
+      card.className = 'card';
+      card.innerHTML = svgTag(p.body) + '<div class="nm">' + p.name + '</div>';
+      card.addEventListener('click', function(){ openPicture(curTab, i); });
+      grid.appendChild(card);
+    });
+  } else {
+    var newcard = document.createElement('div');
+    newcard.className = 'card newcard';
+    newcard.innerHTML = '<div class="plus">✏️</div><div class="nm">あたらしく かく</div>';
+    newcard.addEventListener('click', openEditor);
+    grid.appendChild(newcard);
+    loadCustom().forEach(function(item, i){
+      var card = document.createElement('div');
+      card.className = 'card';
+      card.innerHTML = '<img class="thumb" src="' + item.img + '">' +
+                       '<div class="nm">じぶんの え</div>' +
+                       '<button class="delbtn">✕</button>';
+      card.querySelector('img').addEventListener('click', function(){ openCustom(i); });
+      card.querySelector('.nm').addEventListener('click', function(){ openCustom(i); });
+      card.querySelector('.delbtn').addEventListener('click', function(ev){
+        ev.stopPropagation();
+        if (confirm('この えを けしますか?')) {
+          var arr = loadCustom();
+          arr.splice(i, 1);
+          saveCustomList(arr);
+          renderGrid();
+        }
+      });
+      grid.appendChild(card);
+    });
+  }
+}
+renderTabs();
+renderGrid();
+
+/* ---------- クレヨン パレット ---------- */
+function crayonSVG(c){
+  return '<svg viewBox="0 0 60 96" xmlns="http://www.w3.org/2000/svg">' +
+    '<path d="M30,5 C37,13 43,23 45,33 L15,33 C17,23 23,13 30,5 Z" fill="' + c + '" stroke="rgba(0,0,0,.28)" stroke-width="3" stroke-linejoin="round"/>' +
+    '<rect x="15" y="33" width="30" height="57" rx="5" fill="' + c + '" stroke="rgba(0,0,0,.28)" stroke-width="3"/>' +
+    '<rect x="15" y="48" width="30" height="17" fill="rgba(255,255,255,.6)"/></svg>';
+}
+COLORS.forEach(function(c, i){
+  var b = document.createElement('button');
+  b.className = 'sw' + (i === 0 ? ' sel' : '');
+  b.innerHTML = crayonSVG(c);
+  b.addEventListener('click', function(){
+    color = c; erasing = false;
+    document.getElementById('btnErase').classList.remove('active');
+    var sel = palette.querySelector('.sel');
+    if (sel) sel.classList.remove('sel');
+    b.classList.add('sel');
+  });
+  palette.appendChild(b);
+});
+
+/* ---------- がめん きりかえ ---------- */
+function show(el){
+  menu.style.display = 'none';
+  paint.style.display = 'none';
+  editor.style.display = 'none';
+  el.style.display = (el === menu) ? 'flex' : 'flex';
+}
+function startColoring(key, overlayHTML){
+  curKey = key;
+  overlay.innerHTML = overlayHTML;
+  ctx.clearRect(0, 0, 800, 800);
+  undoStack = [];
+  if (progress[key]) {
+    var img = new Image();
+    img.onload = function(){ ctx.drawImage(img, 0, 0); };
+    img.src = progress[key];
+  }
+  show(paint);
+  fitBoards();
+}
+function openPicture(c, i){
+  curName = CATS[c].pics[i].name;
+  startColoring('p' + c + '_' + i, svgTag(CATS[c].pics[i].body));
+}
+function openCustom(i){
+  var item = loadCustom()[i];
+  if (!item) return;
+  curName = 'じぶんのえ';
+  startColoring('c' + item.id, '<img src="' + item.img + '">');
+}
+document.getElementById('btnBack').addEventListener('click', function(){
+  if (curKey) progress[curKey] = cv.toDataURL();
+  show(menu);
+  menu.style.display = 'flex';
+});
+
+/* ---------- ボードの おおきさ ---------- */
+function fitBoards(){
+  [['stageP', boardP], ['stageE', boardE]].forEach(function(pair){
+    var st = document.getElementById(pair[0]);
+    if (st.offsetParent === null && st.clientWidth === 0) return;
+    var s = Math.min(st.clientWidth - 8, st.clientHeight - 8);
+    if (s > 0) { pair[1].style.width = s + 'px'; pair[1].style.height = s + 'px'; }
+  });
+}
+window.addEventListener('resize', fitBoards);
+
+/* ---------- おえかき きょうつう ---------- */
+function attachDrawing(canvas, context, opts){
+  var drawing = false, lx = 0, ly = 0;
+  function pos(e){
+    var r = canvas.getBoundingClientRect();
+    return { x: (e.clientX - r.left) / r.width * 800,
+             y: (e.clientY - r.top) / r.height * 800 };
+  }
+  function stroke(x1, y1, x2, y2){
+    context.globalCompositeOperation = opts.isErasing() ? 'destination-out' : 'source-over';
+    context.strokeStyle = opts.getColor();
+    context.lineWidth = opts.isErasing() ? opts.getBrush() * 1.8 : opts.getBrush();
+    context.lineCap = 'round';
+    context.lineJoin = 'round';
+    context.beginPath();
+    context.moveTo(x1, y1);
+    context.lineTo(x2, y2);
+    context.stroke();
+  }
+  canvas.addEventListener('pointerdown', function(e){
+    e.preventDefault();
+    canvas.setPointerCapture(e.pointerId);
+    opts.pushUndo();
+    drawing = true;
+    var p = pos(e);
+    lx = p.x; ly = p.y;
+    stroke(p.x, p.y, p.x + 0.01, p.y + 0.01);
+  });
+  canvas.addEventListener('pointermove', function(e){
+    if (!drawing) return;
+    e.preventDefault();
+    var p = pos(e);
+    stroke(lx, ly, p.x, p.y);
+    lx = p.x; ly = p.y;
+  });
+  canvas.addEventListener('pointerup', function(){ drawing = false; });
+  canvas.addEventListener('pointercancel', function(){ drawing = false; });
+}
+
+/* ぬりえ キャンバス */
+attachDrawing(cv, ctx, {
+  isErasing: function(){ return erasing; },
+  getColor: function(){ return color; },
+  getBrush: function(){ return brush; },
+  pushUndo: function(){
+    undoStack.push(ctx.getImageData(0, 0, 800, 800));
+    if (undoStack.length > 10) undoStack.shift();
+  }
+});
+
+/* iPadの ずーむ そうさ ぼうし */
+document.addEventListener('touchmove', function(e){
+  if (menu.style.display === 'none') e.preventDefault();
+}, { passive:false });
+document.addEventListener('gesturestart', function(e){ e.preventDefault(); });
+var lastTap = 0;
+document.addEventListener('touchend', function(e){
+  var now = Date.now();
+  if (now - lastTap < 350 && menu.style.display === 'none') e.preventDefault();
+  lastTap = now;
+}, { passive:false });
+
+/* ---------- ぬりえ ボタン ---------- */
+document.getElementById('btnUndo').addEventListener('click', function(){
+  if (undoStack.length) ctx.putImageData(undoStack.pop(), 0, 0);
+});
+document.getElementById('btnClear').addEventListener('click', function(){
+  undoStack.push(ctx.getImageData(0, 0, 800, 800));
+  ctx.clearRect(0, 0, 800, 800);
+});
+var btnErase = document.getElementById('btnErase');
+btnErase.addEventListener('click', function(){
+  erasing = !erasing;
+  btnErase.classList.toggle('active', erasing);
+});
+var btnBig = document.getElementById('btnBig');
+var btnSmall = document.getElementById('btnSmall');
+function setBrush(w){
+  brush = w;
+  btnBig.classList.toggle('active', w === 34);
+  btnSmall.classList.toggle('active', w === 14);
+}
+btnBig.addEventListener('click', function(){ setBrush(34); });
+btnSmall.addEventListener('click', function(){ setBrush(14); });
+setBrush(34);
+
+/* ---------- しゃしん ほぞん ---------- */
+document.getElementById('btnSave').addEventListener('click', function(){
+  var ec = document.createElement('canvas');
+  ec.width = 800; ec.height = 800;
+  var ex = ec.getContext('2d');
+  ex.fillStyle = '#ffffff';
+  ex.fillRect(0, 0, 800, 800);
+  ex.drawImage(cv, 0, 0);
+  function done(){
+    var a = document.createElement('a');
+    a.href = ec.toDataURL('image/png');
+    a.download = 'nurie_' + curName + '.png';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+  var svgEl = overlay.querySelector('svg');
+  var imgEl = overlay.querySelector('img');
+  if (svgEl) {
+    var data = new XMLSerializer().serializeToString(svgEl);
+    var img = new Image();
+    img.onload = function(){ ex.drawImage(img, 0, 0, 800, 800); done(); };
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(data);
+  } else if (imgEl) {
+    ex.drawImage(imgEl, 0, 0, 800, 800);
+    done();
+  } else {
+    done();
+  }
+});
+
+/* ================= じぶんでかく モード ================= */
+var eUndo = [];
+var eErasing = false;
+var eBrush = 14;
+
+function openEditor(){
+  ectx.clearRect(0, 0, 800, 800);
+  eUndo = [];
+  eErasing = false;
+  document.getElementById('ebtnErase').classList.remove('active');
+  setEBrush(14);
+  show(editor);
+  fitBoards();
+}
+attachDrawing(ecv, ectx, {
+  isErasing: function(){ return eErasing; },
+  getColor: function(){ return '#4a4a4a'; },
+  getBrush: function(){ return eBrush; },
+  pushUndo: function(){
+    eUndo.push(ectx.getImageData(0, 0, 800, 800));
+    if (eUndo.length > 10) eUndo.shift();
+  }
+});
+document.getElementById('ebtnBack').addEventListener('click', function(){
+  show(menu);
+  menu.style.display = 'flex';
+});
+document.getElementById('ebtnUndo').addEventListener('click', function(){
+  if (eUndo.length) ectx.putImageData(eUndo.pop(), 0, 0);
+});
+document.getElementById('ebtnClear').addEventListener('click', function(){
+  eUndo.push(ectx.getImageData(0, 0, 800, 800));
+  ectx.clearRect(0, 0, 800, 800);
+});
+var ebtnErase = document.getElementById('ebtnErase');
+ebtnErase.addEventListener('click', function(){
+  eErasing = !eErasing;
+  ebtnErase.classList.toggle('active', eErasing);
+});
+var ebtnBig = document.getElementById('ebtnBig');
+var ebtnSmall = document.getElementById('ebtnSmall');
+function setEBrush(w){
+  eBrush = w;
+  ebtnBig.classList.toggle('active', w === 24);
+  ebtnSmall.classList.toggle('active', w === 14);
+}
+ebtnBig.addEventListener('click', function(){ setEBrush(24); });
+ebtnSmall.addEventListener('click', function(){ setEBrush(14); });
+
+document.getElementById('ebtnDone').addEventListener('click', function(){
+  // なにも かいてないときは ほぞんしない
+  var data = ectx.getImageData(0, 0, 800, 800).data;
+  var blank = true;
+  for (var i = 3; i < data.length; i += 400) { if (data[i] !== 0) { blank = false; break; } }
+  if (blank) { alert('まだ なにも かいてないよ!'); return; }
+  var arr = loadCustom();
+  arr.unshift({ id: Date.now(), img: ecv.toDataURL('image/png') });
+  var ok = saveCustomList(arr);
+  if (!ok) alert('ほぞんが いっぱいの ようです。ふるい えを けしてね。(このまま つかえますが、アプリを とじると きえます)');
+  curTab = CATS.length;
+  renderTabs();
+  renderGrid();
+  show(menu);
+  menu.style.display = 'flex';
+});
+</script>
+</body>
+</html>
