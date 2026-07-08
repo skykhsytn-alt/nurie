@@ -17,12 +17,18 @@
   #menu { height:100%; display:flex; flex-direction:column; align-items:center; }
   #menu h1 { color:#e8804c; font-size:38px; margin:10px 0 6px;
       text-shadow:2px 2px 0 #fff; letter-spacing:6px; }
-  #tabs { display:flex; gap:8px; overflow-x:auto; touch-action:pan-x;
+  #tabs { display:flex; flex-wrap:wrap; justify-content:center; gap:8px;
       max-width:100%; padding:4px 14px 10px; flex:0 0 auto; }
-  .tab { border:none; flex:0 0 auto; background:#fff; color:#7a5a34;
-      font-family:inherit; font-size:17px; font-weight:bold;
-      padding:10px 18px; border-radius:22px; box-shadow:0 3px 0 #d9c3a0; cursor:pointer; }
-  .tab.on { background:#ef9c4e; color:#fff; box-shadow:0 3px 0 #c97a2e; }
+  .tab { border:none; flex:0 0 auto; width:54px; height:54px; background:#fff;
+      border-radius:16px; padding:8px; box-shadow:0 3px 0 #d9c3a0; cursor:pointer;
+      display:flex; align-items:center; justify-content:center; }
+  .tab img { width:100%; height:100%; object-fit:contain; display:block; }
+  .tab.on { background:#ef9c4e; box-shadow:0 3px 0 #c97a2e; }
+  .tab.custom { width:auto; height:auto; gap:6px; padding:10px 16px;
+      border-radius:22px; background:#7ed957; box-shadow:0 3px 0 #58b535;
+      color:#fff; font-family:inherit; font-size:16px; font-weight:bold; }
+  .tab.custom svg.ic { width:22px; height:22px; }
+  .tab.custom.on { outline:3px solid #fff; }
   #gridwrap { flex:1; overflow-y:auto; touch-action:pan-y; width:100%;
       display:flex; flex-direction:column; align-items:center; }
   #grid { display:grid; grid-template-columns:repeat(3, minmax(90px, 180px));
@@ -484,17 +490,64 @@ function saveCustomList(arr){
 function svgTag(inner){
   return '<svg viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg">' + inner + '</svg>';
 }
-var TABNAMES = CATS.map(function(c){ return c.name; }).concat(['じぶんで']);
+/* ジャンルタブの代表アイコン(各ジャンル先頭付近の絵柄をアイコン化して流用) */
+var TAB_ICON_NAMES = ['ねこ','くるま','くじら','ティラノサウルス','ちょうちょ','チューリップ',
+  'りんご','ハンバーガー','ソフトクリーム','おひめさま','えんぴつ','ダイヤのゆびわ'];
+var tabIcons = [];
+function findPicByName(catIdx, nm){
+  var arr = CATS[catIdx].pics;
+  for (var i = 0; i < arr.length; i++) { if (arr[i].name === nm) return arr[i]; }
+  return arr[0];
+}
+function tintImage(src, rgb, cb){
+  var im = new Image();
+  im.onload = function(){
+    var c = document.createElement('canvas');
+    c.width = 800; c.height = 800;
+    var x = c.getContext('2d');
+    x.drawImage(im, 0, 0, 800, 800);
+    var d = x.getImageData(0, 0, 800, 800), p = d.data;
+    for (var i = 0; i < p.length; i += 4) {
+      var a = Math.round((255 - p[i]) * 255 / 181);
+      p[i] = rgb[0]; p[i+1] = rgb[1]; p[i+2] = rgb[2];
+      p[i+3] = a > 255 ? 255 : a;
+    }
+    x.putImageData(d, 0, 0);
+    cb(c.toDataURL('image/png'));
+  };
+  im.src = src;
+}
+function prepTabIcons(done){
+  var n = CATS.length, left = n;
+  for (var i = 0; i < n; i++) {
+    (function(idx){
+      var pic = findPicByName(idx, TAB_ICON_NAMES[idx]);
+      tintImage(pic.img, [74,74,74], function(brownUrl){
+        tintImage(pic.img, [255,255,255], function(whiteUrl){
+          tabIcons[idx] = { brown: brownUrl, white: whiteUrl };
+          left--;
+          if (left === 0) done();
+        });
+      });
+    })(i);
+  }
+}
 
 function renderTabs(){
   tabsEl.innerHTML = '';
-  TABNAMES.forEach(function(n, i){
+  CATS.forEach(function(c, i){
     var b = document.createElement('button');
     b.className = 'tab' + (i === curTab ? ' on' : '');
-    b.textContent = n;
+    var icon = tabIcons[i];
+    if (icon) { b.innerHTML = '<img src="' + (i === curTab ? icon.white : icon.brown) + '">'; }
     b.addEventListener('click', function(){ sPop(); curTab = i; renderTabs(); renderGrid(); });
     tabsEl.appendChild(b);
   });
+  var cb = document.createElement('button');
+  cb.className = 'tab custom' + (curTab === CATS.length ? ' on' : '');
+  cb.innerHTML = '<svg class="ic" viewBox="0 0 24 24"><path fill="#fff" d="M4 20 L5.2 15.8 L15.5 5.5 C16.3 4.7 17.7 4.7 18.5 5.5 C19.3 6.3 19.3 7.7 18.5 8.5 L8.2 18.8 Z"/></svg><span>じぶんでかく</span>';
+  cb.addEventListener('click', function(){ sPop(); curTab = CATS.length; renderTabs(); renderGrid(); });
+  tabsEl.appendChild(cb);
 }
 function renderGrid(){
   grid.innerHTML = '';
@@ -536,8 +589,8 @@ function renderGrid(){
     });
   }
 }
-renderTabs();
 renderGrid();
+prepTabIcons(function(){ renderTabs(); });
 
 /* ---------- クレヨン パレット ---------- */
 function crayonSVG(c){
@@ -582,24 +635,7 @@ function startColoring(key, overlayHTML){
   fitBoards();
 }
 /* 白背景の線画PNGを透明背景に変換(初回のみ。結果はメモリにキャッシュ) */
-function makeTransparent(src, cb){
-  var im = new Image();
-  im.onload = function(){
-    var c = document.createElement('canvas');
-    c.width = 800; c.height = 800;
-    var x = c.getContext('2d');
-    x.drawImage(im, 0, 0, 800, 800);
-    var d = x.getImageData(0, 0, 800, 800), p = d.data;
-    for (var i = 0; i < p.length; i += 4) {
-      var a = Math.round((255 - p[i]) * 255 / 181);
-      p[i] = 74; p[i+1] = 74; p[i+2] = 74;
-      p[i+3] = a > 255 ? 255 : a;
-    }
-    x.putImageData(d, 0, 0);
-    cb(c.toDataURL('image/png'));
-  };
-  im.src = src;
-}
+function makeTransparent(src, cb){ tintImage(src, [74,74,74], cb); }
 function openPicture(c, i){
   sPop();
   var p = CATS[c].pics[i];
