@@ -29,6 +29,7 @@
       color:#fff; font-family:inherit; font-size:16px; font-weight:bold; }
   .tab.custom svg.ic { width:22px; height:22px; }
   .tab.custom.on { outline:3px solid #fff; }
+  .tab.custom.locked { background:#bfe0af; box-shadow:0 3px 0 #9cc287; opacity:.7; }
   #gridwrap { flex:1; overflow-y:auto; touch-action:pan-y; width:100%;
       display:flex; flex-direction:column; align-items:center; }
   #grid { display:grid; grid-template-columns:repeat(3, minmax(90px, 180px));
@@ -95,6 +96,12 @@
   .dbtn:active { transform:translateY(2px); box-shadow:0 1px 0 #d9c3a0; }
   .dbtn.sel { background:#ef9c4e; color:#fff; box-shadow:0 3px 0 #c97a2e; }
   .dbtn.go { background:#7ed957; color:#fff; box-shadow:0 3px 0 #58b535; }
+
+  /* ===== おためし版 かんこく ===== */
+  #promo { flex:0 0 auto; width:100%; text-align:center; padding:10px 14px 14px; }
+  #promo a { display:inline-block; background:#fff3e0; color:#e8804c; font-weight:bold;
+      font-size:14px; text-decoration:none; border:2px solid #f5c98a; border-radius:16px;
+      padding:8px 16px; }
 </style>
 </head>
 <body>
@@ -107,6 +114,8 @@
     <div id="grid"></div>
     <div id="customnote" style="display:none">かいた えは この iPad (Safari) の なかに ほぞんされます</div>
   </div>
+  <!-- ★公開前にnote記事URLへ差し替え -->
+  <div id="promo"><a href="https://note.com/REPLACE_WITH_ARTICLE_URL" target="_blank" rel="noopener">🌈 ぜんぶで195しゅるい + じぶんでかく機能も使える完全版はこちら</a></div>
 </div>
 
 <!-- ぬる がめん -->
@@ -155,10 +164,6 @@
   <div id="saveBox">
     <div id="saveTitle">この えを ほぞんする?</div>
     <div id="savePrevWrap"><img id="savePrev" alt=""></div>
-    <div class="dlgrow">
-      <button class="dbtn" id="dateOn">ひづけ あり</button>
-      <button class="dbtn" id="dateOff">ひづけ なし</button>
-    </div>
     <div class="dlgrow">
       <button class="dbtn" id="dlgCancel">やめる</button>
       <button class="dbtn go" id="dlgSave">ほぞんする</button>
@@ -544,9 +549,15 @@ function renderTabs(){
     tabsEl.appendChild(b);
   });
   var cb = document.createElement('button');
-  cb.className = 'tab custom' + (curTab === CATS.length ? ' on' : '');
-  cb.innerHTML = '<svg class="ic" viewBox="0 0 24 24"><path fill="#fff" d="M4 20 L5.2 15.8 L15.5 5.5 C16.3 4.7 17.7 4.7 18.5 5.5 C19.3 6.3 19.3 7.7 18.5 8.5 L8.2 18.8 Z"/></svg><span>じぶんでかく</span>';
-  cb.addEventListener('click', function(){ sPop(); curTab = CATS.length; renderTabs(); renderGrid(); });
+  if (IS_FREE) {
+    cb.className = 'tab custom locked';
+    cb.innerHTML = '<svg class="ic" viewBox="0 0 24 24"><path d="M7 10.5V8a5 5 0 0 1 10 0v2.5" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round"/><rect x="5" y="10.5" width="14" height="9.5" rx="2.5" fill="#fff"/><circle cx="12" cy="15" r="1.6" fill="#7ed957"/></svg><span>じぶんでかく</span>';
+    cb.addEventListener('click', function(){ sPop(); alert('「じぶんでかく」は かんぜんばん で つかえます'); });
+  } else {
+    cb.className = 'tab custom' + (curTab === CATS.length ? ' on' : '');
+    cb.innerHTML = '<svg class="ic" viewBox="0 0 24 24"><path fill="#fff" d="M4 20 L5.2 15.8 L15.5 5.5 C16.3 4.7 17.7 4.7 18.5 5.5 C19.3 6.3 19.3 7.7 18.5 8.5 L8.2 18.8 Z"/></svg><span>じぶんでかく</span>';
+    cb.addEventListener('click', function(){ sPop(); curTab = CATS.length; renderTabs(); renderGrid(); });
+  }
   tabsEl.appendChild(cb);
 }
 function renderGrid(){
@@ -589,8 +600,31 @@ function renderGrid(){
     });
   }
 }
+/* ---------- おためし版(無料版)限定の絵柄しぼりこみ ---------- */
+var IS_FREE = true;
+/* 各ジャンル2種を無料公開。1つ目はタブアイコンと同じ絵柄、2つ目は任意 */
+var FREE_PICKS = [
+  ['ねこ','うさぎ'],
+  ['くるま','バス'],
+  ['くじら','かめ'],
+  ['ティラノサウルス','トリケラトプス'],
+  ['ちょうちょ','こがねむし'],
+  ['チューリップ','ばら'],
+  ['りんご','バナナ'],
+  ['ハンバーガー','チキン'],
+  ['ソフトクリーム','ケーキ'],
+  ['おひめさま','おうかん'],
+  ['えんぴつ','まんねんひつ'],
+  ['ダイヤのゆびわ','ぶあついゆびわ']
+];
+prepTabIcons(function(){ renderTabs(); }); // 先にアイコン抽出(絞り込み前のCATSを参照させる)
+if (IS_FREE) {
+  CATS.forEach(function(c, i){
+    var keep = FREE_PICKS[i] || [];
+    c.pics = c.pics.filter(function(p){ return keep.indexOf(p.name) !== -1; });
+  });
+}
 renderGrid();
-prepTabIcons(function(){ renderTabs(); });
 
 /* ---------- クレヨン パレット ---------- */
 function crayonSVG(c){
@@ -764,14 +798,10 @@ btnMid.addEventListener('click', function(){ sPop(); setBrush(24); });
 btnSmall.addEventListener('click', function(){ sPop(); setBrush(14); });
 setBrush(34);
 
-/* ---------- しゃしん ほぞん (ダイアログ + ひづけ) ---------- */
+/* ---------- しゃしん ほぞん (ダイアログ) ---------- */
+/* おためし版: ひづけ機能はなし(常にひづけなしで保存) */
 var saveDlg = document.getElementById('saveDlg');
 var savePrev = document.getElementById('savePrev');
-var dateOnBtn = document.getElementById('dateOn');
-var dateOffBtn = document.getElementById('dateOff');
-var DKEY = 'nurieDateOpt';
-var dateOpt = true;
-try { dateOpt = localStorage.getItem(DKEY) !== 'off'; } catch(e){}
 
 function buildExport(withDate, cb){
   var ec = document.createElement('canvas');
@@ -804,28 +834,13 @@ function buildExport(withDate, cb){
     fin();
   }
 }
-function updateDateBtns(){
-  dateOnBtn.classList.toggle('sel', dateOpt);
-  dateOffBtn.classList.toggle('sel', !dateOpt);
-}
 function updatePrev(){
-  buildExport(dateOpt, function(ec){ savePrev.src = ec.toDataURL('image/png'); });
+  buildExport(false, function(ec){ savePrev.src = ec.toDataURL('image/png'); });
 }
 document.getElementById('btnSave').addEventListener('click', function(){
   sPop();
-  updateDateBtns();
   updatePrev();
   saveDlg.style.display = 'flex';
-});
-dateOnBtn.addEventListener('click', function(){
-  sPop(); dateOpt = true;
-  try { localStorage.setItem(DKEY, 'on'); } catch(e){}
-  updateDateBtns(); updatePrev();
-});
-dateOffBtn.addEventListener('click', function(){
-  sPop(); dateOpt = false;
-  try { localStorage.setItem(DKEY, 'off'); } catch(e){}
-  updateDateBtns(); updatePrev();
 });
 document.getElementById('dlgCancel').addEventListener('click', function(){
   sPop();
@@ -833,7 +848,7 @@ document.getElementById('dlgCancel').addEventListener('click', function(){
 });
 document.getElementById('dlgSave').addEventListener('click', function(){
   sFan();
-  buildExport(dateOpt, function(ec){
+  buildExport(false, function(ec){
     var a = document.createElement('a');
     a.href = ec.toDataURL('image/png');
     a.download = 'nurie_' + curName + '.png';
